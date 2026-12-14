@@ -1,0 +1,11 @@
+#!/bin/bash
+# Fake head-unit logcat for PC tests. FAKE dir holds events.txt (event log) and
+# main.txt (main/system log). Same output format as the car's "logcat -v time".
+F=/tmp/autoseat-fake
+dump=0; events=0
+for a in "$@"; do case "$a" in -d) dump=1;; events) events=1;; esac; done
+if [ "$events" = 1 ]; then
+  if [ "$dump" = 1 ]; then cat "$F/events.txt"; else exec /usr/bin/tail -n +1 -f "$F/events.txt"; fi
+else
+  cat "$F/main.txt"
+fi

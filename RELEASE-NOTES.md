@@ -15,7 +15,8 @@ Written with Claude (Anthropic) under Josh Waldmire's direction; builds on Auto 
 
 ## Tested
 
-- PC: install/update/uninstall tests with NEMESIS's own code 39/39; uninstall-test stick 10/10; app layout checks at the car's 1280×407 dp window.
+- PC (re-run Dec 13 on these exact files): start logic 24/24, install/update/uninstall with NEMESIS's own code 39/39, uninstall-test stick 10/10; app layout checks at the car's 1280×407 dp window.
+- Car, Nov 29 – Dec 8: 105 real starts decided, 0 failed commands, 224 ignition-off wakes ignored. See test-results/README.md.
 - Car (2023 IONIQ 5 Limited AWD, US, `NEEV23.USA.0000.V016.010.260903`): daily use since Nov 29, 2026; Dec 13, 2026 store-style test — update to 3.1.3, uninstall through NEMESIS (nothing left behind, `compat=full`), reinstall with settings restored: **PASS**.
 
 The app is signed with a new key (the 2.0 key was never recovered). NEMESIS removes the old app before installing the new one, so updating from 2.0 works and settings are kept.

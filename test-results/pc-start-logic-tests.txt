@@ -1,0 +1,49 @@
+# Auto Seat 3.1.3 PC start-logic tests (background service) — run 2026-12-13 19:17 CST
+# Service installed from autoseat.heat-3.1.3.zip with NEMESIS's own code; real ignition and temperature lines from Josh's car logs; head-unit shell: mksh
+== 1. Car started, then head unit booted (ignition already on at service start)
+PASS  boot with ignition on, 54F -> no seat command
+PASS  boot with ignition on, 54F below 60 -> heat once
+== 2. Four starts on one boot, head unit never rebooted (2.0 missed 3 of these)
+PASS  4 real starts -> 4 decisions
+== 3. Door, screen wake and head-unit boot with no ignition -> nothing
+PASS  no ignition -> no seat command
+   then the real start at 23:34:37
+PASS  real start after a boot-only wake -> heat once
+== 4. Old temperature from before the start is not used
+PASS  only a stale temperature -> wait, nothing yet
+PASS  fresh temperature arrives -> heat
+== 5. Not-ready sentinel (-1 / tempunit -1) is ignored
+PASS  sentinel only -> no command, gives up after max_wait
+== 6. Warm start -> ventilation
+PASS  88F above 75 -> driver vent low only
+== 7. Celsius dashboard
+PASS  5C = 41F -> heat
+== 8. Manual button pressed during the wait wins this drive
+PASS  manual during wait -> no automatic command
+   next start: last drive's manual choice no longer applies
+PASS  next start -> heat
+== 9. Service restart mid-boot never repeats a decision
+PASS  restart with ignition still on -> still one decision
+PASS  start after the restart -> second decision
+== 10. Start that happened while the service was down
+PASS  missed start, ignition still on -> acts once
+== 11. Installed with the car on and older starts still in the log
+PASS  only the current start is acted on
+== 12. Quick off/on during the temperature wait
+PASS  two starts, first still waiting -> one command set
+== 13. Disabled
+PASS  disabled -> nothing
+== 14. Repeated ON line with no OFF between is the same start
+PASS  duplicate ON -> one decision
+== 16. The -40 not-ready reading right after a start (seen 2026-11-29 16:22 and 18:48)
+PASS  real 16:22 sequence: -40 ignored, 52F < 60 -> heat
+PASS  decision used 52F, not -40
+== 17. Same -40 glitch on a hot day must not heat
+PASS  -40 then 85F -> driver vent low, no heat
+== 18. -40 in the car's eco data is ignored too
+PASS  eco -40C then dash 85F -> vent
+== 15. Stopping the service stops its log reader
+PASS  log reader stopped with the service
+
+PASS  no 'not found' or syntax errors in service output
+RESULT: 24 passed, 0 failed

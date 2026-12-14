@@ -1,0 +1,8 @@
+#!/usr/bin/mksh
+# Stand-in for KitKat toolbox mv: no option parsing; every operand but the last is a source.
+[ $# -lt 2 ] && { echo "USAGE: mv <source...> <destination>" >&2; exit 255; }
+eval "dst=\${$#}"; n=$(($# - 1)); i=0
+for s in "$@"; do i=$((i+1)); [ $i -gt $n ] && break
+  if [ ! -e "$s" ]; then echo "failed on '$s' - No such file or directory" >&2; exit 255; fi
+  if [ -d "$dst" ]; then /usr/bin/mv -T -- "$s" "$dst/${s##*/}" || exit 255; else /usr/bin/mv -T -- "$s" "$dst" || exit 255; fi
+done

@@ -19,6 +19,14 @@ Auto Seat turns on your heated seats and steering wheel, or your ventilated seat
 
 <img src="screenshots/car-settings.jpg" alt="Auto Seat settings page on the car" width="720">
 
+## Does it work? The test record
+
+- **On the car, Nov 29 – Dec 8, 2026: 105 real starts decided, 0 failed commands, 0 missed temperatures,** and 224 head-unit wakes with the ignition off correctly ignored.
+- **Store-style test on the car, Dec 13, 2026: PASS** — install, uninstall (nothing left behind, `compat=full`), reinstall with settings restored.
+- **PC tests on the exact 3.1.3 files: 73 of 73 pass** (start logic 24, install/update/uninstall 39, uninstall stick 10).
+
+Details, logs and the test scripts: [test-results](test-results/README.md).
+
 ## Will it work on my car?
 
 Auto Seat installs only on head-unit firmware where its seat and wheel commands have been confirmed: firmware names ending in **`.260507`** or **`.260903`**. On anything else the installer stops and changes nothing.
@@ -59,7 +67,7 @@ A NEMESIS background service (`autoseat.heat/apply`) follows the head unit's own
 
 Settings live in `/data/nemesis/state/coldstart.heat`; each decision is written to `decisions.log` there. The Android app keeps its original ID `com.nemesis.coldstart` from Cold-start Heat.
 
-Source layout: `app/` (Android app, Java), `package/` (NEMESIS package: `NEMESIS.data`, service, install/uninstall hooks), `usb/` (USB installer), `tests/ui/` (layout tests). PC test results are in [TEST-REPORT.md](TEST-REPORT.md). The 2.0-era documents, tests and downloads are kept in [history/2.0](history/2.0).
+Source layout: `app/` (Android app, Java), `package/` (NEMESIS package: `NEMESIS.data`, service, install/uninstall hooks), `usb/` (USB installer), `tests/ui/` (layout tests). Test results and logs are in [test-results](test-results/README.md); the earlier PC test notes for 3.1–3.1.3 are in [TEST-REPORT.md](TEST-REPORT.md). The 2.0-era documents, tests and downloads are kept in [history/2.0](history/2.0).
 
 ## Help, forks and other cars
 

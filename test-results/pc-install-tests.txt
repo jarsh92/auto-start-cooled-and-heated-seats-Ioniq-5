@@ -1,0 +1,50 @@
+# Auto Seat 3.1.3 PC install tests — run 2026-12-13 19:12 CST
+# NEMESIS native code built from the hmg_nemesis source; head-unit shell: mksh @(#)MIRBSD KSH R59 2024/02/01 +Debian
+== Fresh install (your car tomorrow: no Auto Seat installed)
+PASS  install log ends RESULT: PASS
+PASS  package list shows 3.1
+PASS  service registered as restart and running
+PASS  app installed in Android is the new 3.1 app
+PASS  app helper link created
+PASS  default settings seeded
+PASS  no 'not found' errors in install log
+   live check: a real start after install
+PASS  installed service heats on a cold start
+PASS  run stick again -> updates in place, PASS
+PASS  update kept your settings
+PASS  only one log reader after the update
+== Update from Auto Seat 2.0
+PASS  2.0 installed first (background mode)
+PASS  3.1 stick over 2.0 -> RESULT: PASS
+PASS  now 3.1, restart mode, running
+PASS  2.0 settings kept
+== Update from 3.0.1 to 3.1, app signed with a different key (your car now)
+PASS  3.0.1 installed first, with the old app
+PASS  3.1 stick over 3.0.1 -> RESULT: PASS
+PASS  now 3.1, restart mode, running
+PASS  old app replaced by the 3.1 app despite the new signing key
+PASS  your settings kept (62 / driver high / vent above 67)
+PASS  only one log reader after the update
+PASS  updated service skips -40 and heats at 52F
+== Update from 3.1.2 (what your car has now)
+PASS  3.1.2 installed first
+PASS  3.1.3 stick over 3.1.2 -> RESULT: PASS
+PASS  your settings kept over 3.1.2 -> 3.1.3
+PASS  install log shows firmware and model names
+PASS  3.1.3 -> 3.1.3 update keeps settings (new uninstall cleanup does not run on update)
+== Firmware 260507
+PASS  260507 head unit -> installs, RESULT: PASS
+PASS  NEMESIS shows 260507 as fully compatible
+PASS  NEMESIS shows 260903 as fully compatible
+== Refusals
+PASS  old coldstart.heat installed -> FAIL, nothing changed
+PASS  ZIP missing -> FAIL
+PASS  other firmware (250101) -> FAIL, nothing changed
+PASS  other firmware via NEMESIS directly -> package's own check refuses
+PASS  steering-wheel service missing -> refused, nothing installed
+== Uninstall
+PASS  uninstall removes package and helper link
+PASS  uninstall leaves no log reader running
+PASS  uninstall removes settings and run files (unit back to how it was)
+PASS  reinstall after uninstall works with fresh defaults
+RESULT: 39 passed, 0 failed

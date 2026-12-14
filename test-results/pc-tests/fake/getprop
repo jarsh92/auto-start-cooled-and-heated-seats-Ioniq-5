@@ -1,0 +1,2 @@
+#!/bin/sh
+case "$1" in ro.build.version.incremental) echo "${FAKE_BUILD-eng.vmadmin.20260903.161833}";; ro.build.product) echo "${FAKE_PRODUCT-ECOKMC.USA.0000.V015.012.260903}";; ro.mobis.targetdir) echo "${FAKE_MODEL-/system/onebin/cvev_us}";; sys.boot_completed) echo 1;; *) echo "";; esac

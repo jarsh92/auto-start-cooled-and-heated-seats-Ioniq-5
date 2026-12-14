@@ -1,0 +1,11 @@
+#!/bin/bash
+# Test-only stand-in for toolbox rm: deletes single regular files under the
+# service's run folder or the app helper folder, nothing else.
+rc=0
+for a in "$@"; do
+  case "$a" in
+    /dev/seat-comfort/*|/data/nemesis/apps/coldstart.heat/*|/data/nemesis/state/coldstart.heat/*) [ -f "$a" ] && /usr/bin/unlink "$a" || rc=1 ;;
+    *) echo "fake rm refused: $a" >&2; rc=1 ;;
+  esac
+done
+exit $rc

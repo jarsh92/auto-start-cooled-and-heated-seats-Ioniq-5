@@ -1,0 +1,13 @@
+#!/bin/bash
+# Test-only stand-in for Android pm. Refuses a replace signed with a different
+# key, like the head unit (INSTALL_PARSE_FAILED_INCONSISTENT_CERTIFICATES).
+D=/tmp/fakepm; mkdir -p $D
+cert() { /usr/bin/unzip -p "$1" 'META-INF/*.RSA' 2>/dev/null | /usr/bin/sha256sum | /usr/bin/cut -c1-16; }
+case "$1" in
+  install) f=${@: -1}; t=$D/com.nemesis.coldstart.apk
+    if [ -f $t ] && [ "$(cert $t)" != "$(cert $f)" ]; then echo "Failure [INSTALL_PARSE_FAILED_INCONSISTENT_CERTIFICATES]"; exit 0; fi
+    cp "$f" $t && echo Success ;;
+  uninstall) q=${@: -1}; [ -f $D/$q.apk ] && /usr/bin/unlink $D/$q.apk; echo Success ;;
+  path) q=${@: -1}; [ -f $D/$q.apk ] && echo "package:$D/$q.apk" ;;
+esac
+exit 0

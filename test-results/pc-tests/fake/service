@@ -1,0 +1,9 @@
+#!/bin/bash
+F=/tmp/autoseat-fake
+echo "$*" >> "$F/calls.log"
+case "$1" in
+  list) if [ -f $F/no-bcm ]; then echo "53	com.hkmc.micom.bcm: [com.other.IThing]"; else echo "53	com.hkmc.micom.bcm: [com.hkmc.bcm.IBCMService]"; fi
+        echo "40	com.hkmc.micom.usm: [com.hkmc.usm.IUSMService]" ;;
+  check) if [ -f $F/missing-$2 ]; then echo "Service $2: not found"; else echo "Service $2: found"; fi;;
+  call) echo "Result: Parcel(00000000 00000002   '........')";;
+esac
