@@ -47,7 +47,7 @@ Ventilation only works if your seats have it. Auto Seat can't yet detect whether
 
 **From the NEMESIS Package Store** (once listed): find **Auto Seat** and tap Install.
 
-**From USB** — download **`Auto-Seat-3.1.3-USB.zip`** from [Releases](../../releases):
+**From USB** — download **[`Auto-Seat-3.1.3-USB.zip`](downloads/3.1.3/Auto-Seat-3.1.3-USB.zip)** ([checksums](downloads/3.1.3/SHA256SUMS.txt)):
 
 1. Unzip it onto the top level of a USB stick. Leave the inner `autoseat.heat-3.1.3.zip` zipped.
 2. Car parked, head unit fully started: insert the stick and approve **Execute**. Wait about 30 seconds.

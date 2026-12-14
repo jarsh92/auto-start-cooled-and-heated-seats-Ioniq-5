@@ -4,7 +4,7 @@
 
 Written with Claude (Anthropic) under Josh Waldmire's direction; builds on Auto Seat 2.0 (ChatGPT/Codex) and Gregory Taylor's Cold-start Heat. No independent human code review.
 
-**Downloads**
+**Downloads** (in [`downloads/3.1.3`](downloads/3.1.3))
 - `Auto-Seat-3.1.3-USB.zip` — unzip onto a USB stick and approve Execute (see README).
 - `autoseat.heat-3.1.3.zip` — the NEMESIS package itself (what the Package Store installs).
 - `SHA256SUMS.txt`
