@@ -1,6 +1,8 @@
 # Auto Seat 3.1.3 for Hyundai Gen5W head units (NEMESIS)
 
-Auto Seat turns on your heated seats and steering wheel, or your ventilated seats, **every time you start the car**, based on the outside temperature. Package ID **`autoseat.heat`**. It runs on [NEMESIS](https://github.com/xwtk/hmg_nemesis) alone; HMG-API is not needed.
+> ✅ **NEMESIS package — NEMESIS only.** Auto Seat installs and runs through [NEMESIS](https://github.com/xwtk/hmg_nemesis) (NEMESIS Package Store or a NEMESIS USB stick) and needs nothing else. **It is not an HMG-API mod:** it does not use, need or install HMG-API, and it is not distributed through HMG-API. If you're looking at an "Auto Seat"-style listing marked *HMG-API*, that's a different project.
+
+Auto Seat turns on your heated seats and steering wheel, or your ventilated seats, **every time you start the car**, based on the outside temperature. Package ID **`autoseat.heat`**.
 
 > **Who wrote this.** Auto Seat 3.x was written with **Claude (Anthropic)** under Josh Waldmire's direction. Auto Seat 2.0 was written with OpenAI ChatGPT/Codex. Both build on Gregory Taylor's original **[HKMC Cold-start Heat](https://github.com/eclipseempire/hkmc-coldstart-heat)**. Josh sets the requirements and tests everything on his own car; he does not claim to be the programmer. **No independent human code review has been done.** See [CREDITS.md](CREDITS.md).
 

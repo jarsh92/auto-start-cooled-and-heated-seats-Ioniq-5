@@ -1,5 +1,7 @@
 # Auto Seat 3.1.3 (`autoseat.heat`)
 
+**NEMESIS package — NEMESIS only.** Installs and runs through NEMESIS (Package Store or USB). Not an HMG-API mod: it doesn't use, need or install HMG-API.
+
 Written with Claude (Anthropic) under Josh Waldmire's direction; builds on Auto Seat 2.0 (ChatGPT/Codex) and Gregory Taylor's Cold-start Heat. No independent human code review.
 
 **Downloads**
