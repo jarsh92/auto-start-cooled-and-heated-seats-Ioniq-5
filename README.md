@@ -1,79 +1,78 @@
-# Auto Seat 2.0 — AI-written enhancements
+# Auto Seat 3.1.3 for Hyundai Gen5W head units (NEMESIS)
 
-> **Auto Seat additions were written by OpenAI ChatGPT/Codex under Josh Waldmire's direction. No independent human programmer has reviewed these changes.** Josh is the project organizer and vehicle tester, not the programmer. Original heating-project authorship belongs to Gregory Taylor (eclipseempire), credited below.
+Auto Seat turns on your heated seats and steering wheel, or your ventilated seats, **every time you start the car**, based on the outside temperature. Package ID **`autoseat.heat`**. It runs on [NEMESIS](https://github.com/xwtk/hmg_nemesis) alone; HMG-API is not needed.
 
-Automatic startup heating and ventilation, with individual seat controls, for the tested US-market Hyundai IONIQ 5 Gen5W head unit running NEMESIS. The visible app name is **Auto Seat**; the current NEMESIS package ID is **`autoseat.heat`**.
+> **Who wrote this.** Auto Seat 3.x was written with **Claude (Anthropic)** under Josh Waldmire's direction. Auto Seat 2.0 was written with OpenAI ChatGPT/Codex. Both build on Gregory Taylor's original **[HKMC Cold-start Heat](https://github.com/eclipseempire/hkmc-coldstart-heat)**. Josh sets the requirements and tests everything on his own car; he does not claim to be the programmer. **No independent human code review has been done.** See [CREDITS.md](CREDITS.md).
 
-<img src="artwork/auto-seat-blue-frame.png" alt="Auto Seat Blue Frame icon" width="128">
+![Auto Seat on the car's screen](screenshots/car-main.jpg)
 
-Josh's main goal was to add temperature-based seat ventilation for equipped vehicles to the original heating-focused project. ChatGPT/Codex wrote the Auto Seat-specific code, interface changes, package scripts, tests and documentation at his direction. Josh supplied requirements, design choices and hands-on vehicle feedback. Automated tests and owner testing are not independent human code review.
+## What it does
 
-## Known startup bug — public test fix available
+- **Heating:** below the temperature you choose, it turns on the driver and/or passenger seat heat (Off / Low / Med / High each) and, if you want, the steering wheel heat.
+- **Ventilation:** above a second temperature you choose, it turns on driver and/or passenger seat ventilation (Off / Low / Med / High each).
+- **Every real start.** One decision each time the car's ignition turns on, including restarts where the head unit never rebooted.
+- **Ignores wakes with nobody driving.** Battery-check wakes, Bluelink wakes, opening a door or waking the screen never trigger it.
+- **Ignores "not ready" temperatures.** The car briefly reports −40° (and −1) right after starting; Auto Seat waits for the real reading.
+- **Your button wins.** If you press a seat button in Auto Seat after a start, it leaves that drive alone.
+- **One screen, no scrolling**, built for the car's display. Rarely used options (automatic on/off, temperature unit, diagnostic log) are behind **Settings**.
+- Settings are kept when you update and **removed when you uninstall**, so the head unit is left exactly as it was.
 
-The older release can accept an unready **−40°C/−40°F** temperature at startup
-and activate heating incorrectly. A corrected **[public test pre-release](https://github.com/jarsh92/auto-start-cooled-and-heated-seats-Ioniq-5/releases/tag/v2.0-startup-temperature-rc2)** is now available for people who want to try the fix.
+<img src="screenshots/car-settings.jpg" alt="Auto Seat settings page on the car" width="720">
 
-RC1 later showed missed starts despite valid temperatures. The latest RC2
-public test confirms the requested action, retains brief temperature messages,
-and allows one bounded retry at about 3–4 minutes. It has passed 27 startup
-tests but has not yet been tested on the vehicle. Android Auto/NEMESIS fixes
-are separate; RC2 changes only Auto Seat startup handling. It is labeled
-**Testing — feedback welcome**, not proven stable. App version remains **2.0**.
-Read the pre-release installation instructions; it uses the existing clean installer.
-The earlier stable download below still contains the known startup bug.
+## Will it work on my car?
 
-## Download and install
+Auto Seat installs only on head-unit firmware where its seat and wheel commands have been confirmed: firmware names ending in **`.260507`** or **`.260903`**. On anything else the installer stops and changes nothing.
 
-**[Download the current Auto Seat USB installer](https://github.com/jarsh92/auto-start-cooled-and-heated-seats-Ioniq-5/releases/download/v2.0-autoseat.heat-r1/Auto-Seat-2.0-autoseat.heat-USB.zip)**
-
-1. Extract **all contents** of this one ZIP directly onto an otherwise empty USB. `NEMESIS.data` and `NEMESIS.sh` must be at the top level. Leave the inner package ZIP compressed.
-2. If an older Auto Seat is installed, use **NEMESIS → My Packages → Auto Seat → Uninstall** first. Removing only the Android app icon does not remove its NEMESIS service/package. Existing users of this exact `autoseat.heat` version should not reinstall unnecessarily.
-3. While parked with Android fully started and NEMESIS already working, insert the prepared USB and approve **Execute**. The script installs and verifies the expected app, helper and single service. Keep USB and power connected until it finishes.
-4. Open Auto Seat, review settings and test controls while parked. Existing settings may remain; missing settings receive defaults. You can reset them in the app. A normal restart lets you check startup behavior under your chosen thresholds.
-5. The USB contains **`Auto-Seat-Clean-Install.log`**. If installation stops, keep the files unchanged and return that log before retrying. A failure also saves `Auto-Seat-Clean-Install-Android.log` when Android logcat is available. Logs may contain private information; review/redact them before posting publicly.
-
-The installer does **not** automatically uninstall packages, migrate settings, run a backup-restore transaction or use the retired migration HOLD workflow. Historical `auto-seat` migration/recovery ZIPs are not this release. Old backups are untouched. Use normal NEMESIS operations rather than deleting package directories or bypassing guards.
-
-Normal removal: NEMESIS My Packages → Auto Seat → Uninstall. Its owned helper is removed; settings are retained. No firmware update or NEMESIS installation is included.
-
-## Tested status and compatibility
-
-On November 17, 2026, clean installation succeeded on Josh's **US 2023 IONIQ 5 Limited, Gen5W**, internal build **`eng.vmadmin.20260903.161833`**, with **NEMESIS 1.16.7**. The installer verified registration, original APK bytes, owned helper and one service. Josh subsequently reported everything works in the car and he found nothing needing attention. This is one owner's report, not independent review, a multi-vehicle study or a long-term reliability guarantee.
-
-| Vehicle / platform | Status |
+| Car | Status |
 | --- | --- |
-| Josh's US 2023 IONIQ 5 Limited, exact build above | Clean installation verified; owner reports working operation |
-| Another IONIQ 5, even with the same build | Unverified; region, model year, trim and equipment matter |
-| IONIQ 6 | Interest/adaptation welcome; **not tested or supported by this release** |
-| Other firmware, non-US markets, ccNC, other Hyundai/Kia/Genesis models | Not validated or supported by this package |
+| Josh's 2023 IONIQ 5 Limited AWD (US), firmware `NEEV23.USA.0000.V016.010.260903`, NEMESIS 1.16.7 | Used daily since Nov 29, 2026. Store-style install / uninstall / reinstall test passed on the car Dec 13, 2026 (NEMESIS reports `compat=full`). |
+| Other Gen5W cars on 260507 or 260903 | Should work (same commands) but **not tested**. Reports welcome. |
+| Other firmware, ccNC, non-Gen5W | Not supported; the installer refuses. |
 
-The guard checks the exact internal build, not trim, market or equipment. Passing it does not prove another car is compatible. Heating, ventilation and the heated wheel require the corresponding hardware. **Do not remove the firmware guard or activate controls to discover whether equipment exists.** Ventilation-equipment detection and trim-based enable/disable controls are not yet implemented; an unequipped vehicle needs an independently validated adaptation.
+Ventilation only works if your seats have it. Auto Seat can't yet detect whether your trim has ventilated seats — leave ventilation set to Off if yours don't.
 
-The signed Auto Seat 2.0 APK is reused unchanged. Executable package and USB files are checked against hashes of the vehicle-tested clean build; public credits/instructions can change independently. See [VALIDATION-2.0.md](VALIDATION-2.0.md).
+**Remote start:** the head unit can't heat the seats during a Bluelink remote start (the seat module has no power until ignition is on), and can't turn on the wheel during a key-fob remote start. Tested on the car Dec 8, 2026. On a key-fob remote start Auto Seat does heat the seats.
 
-## AI development, reuse and help with other cars
+## Install
 
-You are welcome to inspect, criticize, fork and adapt the project under its [MIT license](LICENSE), including by using AI tools to take it apart, explain it, find defects or help adapt it to your car. Preserve the original license and attribution. AI suggestions can be wrong; validate changes against the actual firmware, equipment and vehicle behavior before installation.
+**From the NEMESIS Package Store** (once listed): find **Auto Seat** and tap Install.
 
-Josh welcomes issues and contributions, including interest from IONIQ 6 owners. Include model/year/trim/market, head-unit type, complete software version, NEMESIS version and the observed behavior. Do not upload keys or private vehicle data. We can try to investigate and help develop adaptations, but cannot promise compatibility, response time or a working port.
+**From USB** — download **`Auto-Seat-3.1.3-USB.zip`** from [Releases](../../releases):
 
-**Development assistance and proposed fixes from this project will be AI-generated with ChatGPT/Codex under Josh's direction, not independently written or reviewed by a human automotive/software engineer.** AI cannot independently validate a physical vehicle. Testing evidence and limits will be documented. Human technical review is welcome, but none has been completed for these Auto Seat changes.
+1. Unzip it onto the top level of a USB stick. Leave the inner `autoseat.heat-3.1.3.zip` zipped.
+2. Car parked, head unit fully started: insert the stick and approve **Execute**. Wait about 30 seconds.
+3. `Auto-Seat-3.1.3-Install.log` on the stick ends with `RESULT: PASS`, or `RESULT: FAIL` and the reason.
 
-## Planned future work — not included in 2.0
+Updating from Auto Seat 2.0 / 3.x keeps your settings. If you have the old **Cold-start Heat** (`coldstart.heat`) package, uninstall it first; the two would fight over the seats. Don't run another automatic seat mod alongside Auto Seat for the same reason.
 
-- Read-only detection of ventilated-seat equipment, if a reliable equipment signal is found.
-- A remembered manual ventilation enable/disable choice for different trims or uncertain detection, honored by the UI and startup service.
-- UI layout, wording and usability refinements.
-- Investigation of other vehicles, including IONIQ 6, with separate firmware/equipment validation. These are plans, not compatibility commitments or delivery-date promises.
+**Uninstall:** NEMESIS → My Packages → Auto Seat → Uninstall. This removes the app, the background service and its settings.
 
-## Credit
+## How it works (short version)
 
-Based on **[HKMC Cold-start Heat](https://github.com/eclipseempire/hkmc-coldstart-heat)** by **Gregory Taylor (eclipseempire)**, upstream base commit `82f86f11eee50a92329be96760770362668f6d18`. His original work focused on startup heated seats and steering-wheel heating. The AI disclosure does not attribute his original code to AI or imply his review/endorsement of the additions.
+A NEMESIS background service (`autoseat.heat/apply`) follows the head unit's own `ivi_welcome_ign_on` event. On each ignition on, it waits for an outside temperature logged *after* that start, then sends the same seat and wheel commands the stock head unit uses:
 
-[NEMESIS](https://github.com/xwtk/hmg_nemesis) is by Gor Mirzoyan (xwtk), separate and not bundled. The original detection pattern credits [dibble9012/hkmc-carplay-auto-display](https://github.com/dibble9012/hkmc-carplay-auto-display). See [CREDITS.md](CREDITS.md).
+| | Command | Values |
+| --- | --- | --- |
+| Driver seat | `service call com.hkmc.micom.usm 213 i32 <v>` | 2 off · 6/7/8 heat low/med/high · 3/4/5 vent low/med/high |
+| Passenger seat | `service call com.hkmc.micom.usm 214 i32 <v>` | same |
+| Steering wheel | `service call com.hkmc.vr 16 i32 <v>` | 1 on · 0 off |
 
-## Source and package identity
+Settings live in `/data/nemesis/state/coldstart.heat`; each decision is written to `decisions.log` there. The Android app keeps its original ID `com.nemesis.coldstart` from Cold-start Heat.
 
-See [BUILDING.md](BUILDING.md). Package `autoseat.heat` registers `autoseat.heat/apply`. The unchanged Android ID is `com.nemesis.coldstart`; its fixed helper path requires an owned helper directory called `coldstart.heat`. That directory is not a second registered package/service. See [PACKAGE-LAYOUT.md](PACKAGE-LAYOUT.md).
+Source layout: `app/` (Android app, Java), `package/` (NEMESIS package: `NEMESIS.data`, service, install/uninstall hooks), `usb/` (USB installer), `tests/ui/` (layout tests). PC test results are in [TEST-REPORT.md](TEST-REPORT.md). The 2.0-era documents, tests and downloads are kept in [history/2.0](history/2.0).
 
-This post was prepared and posted with ChatGPT.
+## Help, forks and other cars
+
+MIT licensed — inspect it, fork it, adapt it (with AI tools too), and keep the license and credits. Issues are welcome, especially reports from other cars: include model, year, trim, market, the full firmware name, NEMESIS version and what happened. Please don't post keys or private vehicle data. AI-written fixes can be wrong; test carefully, parked first.
+
+## Planned (not in 3.1.3)
+
+- Temperature tiers: a stronger level as it gets colder or hotter.
+- Passenger detection: only heat or ventilate the passenger seat when someone is sitting there.
+- Refusing to install alongside other automatic seat mods.
+- A faster start (currently about 9–15 seconds after ignition).
+
+These are plans, not promises.
+
+---
+This update was prepared and posted with Claude.

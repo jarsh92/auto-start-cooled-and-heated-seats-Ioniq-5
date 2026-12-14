@@ -1,0 +1,49 @@
+name: Auto Seat checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Shell syntax (mksh, the head unit's /system/bin/sh)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq mksh
+          for script in package/scripts/*.sh package/svc/*.sh usb/*.sh; do
+            mksh -n "$script" && echo "ok $script"
+          done
+      - name: NEMESIS.data limits (short-desc <= 64, detailed-desc <= 256 characters)
+        run: |
+          python3 - <<'EOF'
+          import re, sys
+          text = open("package/NEMESIS.data", encoding="utf-8").read()
+          limits = {"short-desc": 64, "detailed-desc": 256}
+          bad = False
+          for key, cap in limits.items():
+              m = re.search(rf'^{key}=(.*)$', text, re.M)
+              if not m:
+                  continue
+              value = m.group(1).strip().strip('"')
+              print(f"{key}: {len(value)} characters (max {cap})")
+              bad |= len(value) > cap
+          for key in ("id", "package-version", "os", "models"):
+              if not re.search(rf'^{key}=', text, re.M):
+                  print(f"missing {key}"); bad = True
+          sys.exit(1 if bad else 0)
+          EOF
+      - name: No signing keys in the repository
+        run: |
+          if git ls-files | grep -Ei '\.(jks|keystore|p12|pem)$|signing-password'; then
+            echo "A key file is tracked. Remove it."; exit 1
+          fi

@@ -1,17 +1,21 @@
-# Auto Seat 2.0 (autoseat.heat) — AI-written enhancements
+# Auto Seat 3.1.3 (`autoseat.heat`)
 
-**Auto Seat additions were written by OpenAI ChatGPT/Codex under Josh Waldmire's direction. No independent human programmer has reviewed them.** Josh directed the project and tested it on his car; he does not claim to have programmed it. Original HKMC Cold-start Heat authorship remains credited to Gregory Taylor (eclipseempire).
+Written with Claude (Anthropic) under Josh Waldmire's direction; builds on Auto Seat 2.0 (ChatGPT/Codex) and Gregory Taylor's Cold-start Heat. No independent human code review.
 
-This release uses the final NEMESIS ID **`autoseat.heat`**. The screen name stays **Auto Seat**, with the original signed 2.0 Android app unchanged. Heating, temperature-based ventilation, individual seat controls and the Blue Frame interface are included. It is a clean-install release; the old settings-migration/HOLD workflow is retired.
+**Downloads**
+- `Auto-Seat-3.1.3-USB.zip` — unzip onto a USB stick and approve Execute (see README).
+- `autoseat.heat-3.1.3.zip` — the NEMESIS package itself (what the Package Store installs).
+- `SHA256SUMS.txt`
 
-**Use `Auto-Seat-2.0-autoseat.heat-USB.zip` for vehicle installation.** Extract all contents to an otherwise empty USB. Existing users must first uninstall the old Auto Seat through NEMESIS My Packages, then insert the prepared USB while parked and fully started and approve Execute. The installer does not uninstall automatically. Read the README first. Settings may remain or be reset in the app; no settings migration is promised.
+## What's new since 2.0
 
-Clean installation was verified on Josh's **US 2023 IONIQ 5 Limited, Gen5W, internal build `eng.vmadmin.20260903.161833`, NEMESIS 1.16.7**. He reports everything works in the car. This is one owner's report; another trim, region, firmware or model is not established as compatible. **IONIQ 6 is not tested or supported by this release.** Do not bypass the guard to try another car.
+- **3.0 / 3.0.1 — acts on every start.** 2.0 decided once per head-unit boot and missed later starts. The new background service makes one decision for every real ignition on, ignores wakes with nobody driving, and ignores the car's −40° "not ready" temperature (2.0 could heat on a warm day because of it).
+- **3.1 / 3.1.1 / 3.1.2 — one-screen app.** Heating and ventilation side by side, Save always visible, no scrolling on the car's screen, rarely used options behind Settings, slider handles drawn on the line.
+- **3.1.3 — firmware 260507 + 260903, clean uninstall.** Installs on firmware ending `.260507` or `.260903` (same seat and wheel commands) and refuses anything else. Uninstalling removes its settings and run files; updating keeps them.
 
-AI tools are welcome for inspecting, criticizing, forking and adapting the MIT-licensed project with upstream credit/license retained. IONIQ 6 owners and others can open issues with their equipment/software details. We may help investigate, but cannot promise a port. **Any development assistance from this project will be AI-generated with ChatGPT/Codex under Josh's direction, not independent human programming or review.** Validate physical behavior on the actual vehicle.
+## Tested
 
-Planned work: reliable read-only ventilated-seat equipment detection where possible; a manual enable/disable option for trim differences or uncertain detection; UI refinements; and separately validated vehicle adaptations. These are plans, not features in this release or delivery promises.
+- PC: install/update/uninstall tests with NEMESIS's own code 39/39; uninstall-test stick 10/10; app layout checks at the car's 1280×407 dp window.
+- Car (2023 IONIQ 5 Limited AWD, US, `NEEV23.USA.0000.V016.010.260903`): daily use since Nov 29, 2026; Dec 13, 2026 store-style test — update to 3.1.3, uninstall through NEMESIS (nothing left behind, `compat=full`), reinstall with settings restored: **PASS**.
 
-The builder checks runtime files against the vehicle-tested clean build. CI checks original APK signature/bytes, shell/regression behavior, package layout and release checksums. Simulations and owner testing do not replace independent review. Private vehicle logs, settings and signing material are excluded.
-
-This post was prepared and posted with ChatGPT.
+The app is signed with a new key (the 2.0 key was never recovered). NEMESIS removes the old app before installing the new one, so updating from 2.0 works and settings are kept.

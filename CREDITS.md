@@ -1,13 +1,11 @@
-# Credits — original work and AI-written additions
+# Credits
 
-> **Auto Seat enhancements, interface changes, packaging, tests and documentation were written with OpenAI ChatGPT/Codex under Josh Waldmire's direction. No independent human code review has been completed.** Josh organizes the project, chooses requirements/designs and tests on his vehicle; he does not claim to be the programmer.
+> **Auto Seat 3.x** (background service rebuild, one-screen app layout, firmware check, clean uninstall, packaging, tests and documentation) was written with **Claude (Anthropic)** under Josh Waldmire's direction. **Auto Seat 2.0** (ventilation, expanded seat controls, the first redesigned interface) was written with **OpenAI ChatGPT/Codex** under Josh's direction. **No independent human code review has been completed** for either. Josh organizes the project, decides what it should do and tests it on his own car; he does not claim to be the programmer.
 
-The original heating-focused project is **HKMC Cold-start Heat**, by **Gregory Taylor (eclipseempire)**: https://github.com/eclipseempire/hkmc-coldstart-heat . Recovered upstream base: `82f86f11eee50a92329be96760770362668f6d18`. Preserve his copyright and complete original MIT license in LICENSE.
+- **Original project:** [HKMC Cold-start Heat](https://github.com/eclipseempire/hkmc-coldstart-heat) by **Gregory Taylor (eclipseempire)** — the startup heated seats and steering wheel idea and code that Auto Seat grew from. Upstream base commit `82f86f11eee50a92329be96760770362668f6d18`. His copyright and MIT license are kept in [LICENSE](LICENSE). Crediting AI for the Auto Seat additions does not attribute his work to AI or imply his review or endorsement.
+- **NEMESIS** by Gor Mirzoyan (xwtk): https://github.com/xwtk/hmg_nemesis — separate, not bundled here.
+- Gregory Taylor's `dexodex.py` (in `tools/`) was used to read the car's own framework and confirm the seat and wheel commands on firmware 260903.
+- The original detection pattern credits [dibble9012/hkmc-carplay-auto-display](https://github.com/dibble9012/hkmc-carplay-auto-display).
+- The Blue Frame seat icon was AI-generated for the project and chosen by Josh.
 
-Josh's principal goal was temperature-based seat ventilation for equipped vehicles, alongside heating, expanded controls and a redesigned interface. Auto Seat-specific changes were AI-written. This does not attribute Gregory's upstream work to AI or imply his review/endorsement.
-
-NEMESIS is by Gor Mirzoyan (xwtk): https://github.com/xwtk/hmg_nemesis . It is separate and not distributed here. The upstream detection pattern credits https://github.com/dibble9012/hkmc-carplay-auto-display . The Blue Frame seat artwork was AI-generated for the project and selected by Josh.
-
-Reuse, criticism, forks and AI-assisted adaptation are welcome under the MIT license with license/attribution preserved. Assistance from this project uses ChatGPT/Codex; it is not independent human engineering review. Owner testing and automated checks do not establish compatibility with another car.
-
-This post was prepared and posted with ChatGPT.
+Owner testing and automated PC checks do not prove compatibility with another car.

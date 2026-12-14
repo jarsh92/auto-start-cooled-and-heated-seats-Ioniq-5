@@ -1,8 +1,13 @@
 #!/system/bin/sh
-case "$0" in */*) cd "${0%/*}" || exit 1;; esac
-if ! ( : > ./Auto-Seat-Clean-Install.log ); then echo 'STOP: cannot write USB log'; exit 1; fi
-/system/bin/sh ./clean-install.sh >> ./Auto-Seat-Clean-Install.log 2>&1
-result=$?
-echo "Installer exit code: $result" >> ./Auto-Seat-Clean-Install.log
-echo 'Auto Seat installation finished. Return Auto-Seat-Clean-Install.log.'
-exit "$result"
+# Auto Seat 3.1.3 USB installer. NEMESIS runs this from the USB root.
+case "$0" in */*) cd "${0%/*}" || exit 1 ;; esac
+LOG=./Auto-Seat-3.1.3-Install.log
+if ! ( : > "$LOG" ); then
+    echo 'Cannot write the install log to USB.'
+    exit 1
+fi
+/system/bin/sh ./install.sh >> "$LOG" 2>&1
+rc=$?
+sync
+echo 'Auto Seat 3.1.3 installer finished. Bring back Auto-Seat-3.1.3-Install.log.'
+exit "$rc"
