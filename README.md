@@ -1,4 +1,4 @@
-# Auto Seat 3.1.3 for Hyundai Gen5W head units (NEMESIS)
+# Auto Seat 3.3.4 for Hyundai Gen5W head units (NEMESIS)
 
 > ✅ **NEMESIS package — NEMESIS only.** Auto Seat installs and runs through [NEMESIS](https://github.com/xwtk/hmg_nemesis) (NEMESIS Package Store or a NEMESIS USB stick) and needs nothing else. **It is not an HMG-API mod:** it does not use, need or install HMG-API, and it is not distributed through HMG-API. If you're looking at an "Auto Seat"-style listing marked *HMG-API*, that's a different project.
 
@@ -6,28 +6,40 @@ Auto Seat turns on your heated seats and steering wheel, or your ventilated seat
 
 > **Who wrote this.** Auto Seat 3.x was written with **Claude (Anthropic)** under Josh Waldmire's direction. Auto Seat 2.0 was written with OpenAI ChatGPT/Codex. Both build on Gregory Taylor's original **[HKMC Cold-start Heat](https://github.com/eclipseempire/hkmc-coldstart-heat)**. Josh sets the requirements and tests everything on his own car; he does not claim to be the programmer. **No independent human code review has been done.** See [CREDITS.md](CREDITS.md).
 
-![Auto Seat on the car's screen](screenshots/car-main.jpg)
+![Auto Seat temperature steps (app drawn on a PC at the car's screen size)](screenshots/screen-steps.png)
 
 ## What it does
 
 - **Heating:** below the temperature you choose, it turns on the driver and/or passenger seat heat (Off / Low / Med / High each) and, if you want, the steering wheel heat.
 - **Ventilation:** above a second temperature you choose, it turns on driver and/or passenger seat ventilation (Off / Low / Med / High each).
+- **Temperature steps (new).** Each side can stay on **One level** or switch to **Steps**: three temperatures (Cool / Cold / Freezing, or Warm / Hot / Very hot), each with its own levels. Nothing changes after updating until you switch and Save.
+- **Passenger detection (new).** By default the passenger seat comes on only when someone is seated **and** buckled. Choose *Always* in Settings for the old behaviour. **Do not use seat heat under a child seat.**
 - **Every real start.** One decision each time the car's ignition turns on, including restarts where the head unit never rebooted.
 - **Ignores wakes with nobody driving.** Battery-check wakes, Bluelink wakes, opening a door or waking the screen never trigger it.
 - **Ignores "not ready" temperatures.** The car briefly reports −40° (and −1) right after starting; Auto Seat waits for the real reading.
 - **Your button wins.** If you press a seat button in Auto Seat after a start, it leaves that drive alone.
+- **An old clock date is no problem.** The head unit sometimes boots with a date from years ago; Auto Seat goes by the order of the car's log, not its dates.
 - **One screen, no scrolling**, built for the car's display. Rarely used options (automatic on/off, temperature unit, diagnostic log) are behind **Settings**.
 - Settings are kept when you update and **removed when you uninstall**, so the head unit is left exactly as it was.
 
-<img src="screenshots/car-settings.jpg" alt="Auto Seat settings page on the car" width="720">
+<img src="screenshots/screen-settings.png" alt="Auto Seat settings page (drawn on a PC)" width="720">
 
 ## Does it work? The test record
 
-- **On the car, Nov 29 – Dec 8, 2026: 105 real starts decided, 0 failed commands, 0 missed temperatures,** and 224 head-unit wakes with the ignition off correctly ignored.
-- **Store-style test on the car, Dec 13, 2026: PASS** — install, uninstall (nothing left behind, `compat=full`), reinstall with settings restored.
-- **PC tests on the exact 3.1.3 files: 73 of 73 pass** (start logic 24, install/update/uninstall 39, uninstall stick 10).
+- **3.3.4 on the car, Dec 25, 2026:** install PASS; driver seat and wheel heated at start; passenger seat stayed off until someone was seated and buckled; turning it off on the car's own screen was respected.
+- **3.3.3 on the car, Dec 23 – 24:** starts below the heat step heated as set, including boots dated 01-01; an empty buckled belt did not turn the passenger seat on.
+- **PC tests on 3.3.4:** background service 73/73, app button helper 33/33, install and update 36/36 (NEMESIS 1.17.3), 38/38 (1.17.4), 38/38 (1.18.0). Screen tests were not rerun after 3.3.0.
+- **Not proven on the car:** the fix that keeps your passenger choice when you then press a driver button (PC only); ventilation with passenger detection; uninstall of 3.3.4 (its uninstall scripts are unchanged from 3.1.3, which passed on the car; PC tests cover 3.3.4).
+- **Earlier:** 3.x had 105 real starts with 0 failed commands (Nov 29 – Dec 8).
 
-Details, logs and the test scripts: [test-results](test-results/README.md).
+Details: [TEST-REPORT.md](TEST-REPORT.md) and [test-results](test-results/README.md).
+
+## Known minor limits
+
+- If a seat command is already running at the moment of a start, that start is skipped.
+- If the background service restarts mid-drive, it stops watching the passenger seat until the next start.
+- A hand change made in the instant before an automatic command can be overwritten.
+- If the app's button helper is killed mid-command, seat commands wait until the service or head unit restarts.
 
 ## Will it work on my car?
 
@@ -35,7 +47,7 @@ Auto Seat installs only on head-unit firmware where its seat and wheel commands 
 
 | Car | Status |
 | --- | --- |
-| Josh's 2023 IONIQ 5 Limited AWD (US), firmware `NEEV23.USA.0000.V016.010.260903`, NEMESIS 1.16.7 | Used daily since Nov 29, 2026. Store-style install / uninstall / reinstall test passed on the car Dec 13, 2026 (NEMESIS reports `compat=full`). |
+| Josh's 2023 IONIQ 5 Limited AWD (US), firmware `NEEV23.USA.0000.V016.010.260903`, NEMESIS 1.18.0 | Used daily since Nov 29, 2026. 3.3.4 installed and checked Dec 25. |
 | Other Gen5W cars on 260507 or 260903 | Should work (same commands) but **not tested**. Reports welcome. |
 | Other firmware, ccNC, non-Gen5W | Not supported; the installer refuses. |
 
@@ -45,13 +57,13 @@ Ventilation only works if your seats have it. Auto Seat can't yet detect whether
 
 ## Install
 
-**From the NEMESIS Package Store** (once listed): find **Auto Seat** and tap Install.
+**From the NEMESIS Package Store:** find **Auto Seat** and tap Install.
 
-**From USB** — download **[`Auto-Seat-3.1.3-USB.zip`](downloads/3.1.3/Auto-Seat-3.1.3-USB.zip)** ([checksums](downloads/3.1.3/SHA256SUMS.txt)):
+**From USB** — download **[`Auto-Seat-3.3.4-USB.zip`](downloads/3.3.4/Auto-Seat-3.3.4-USB.zip)** ([checksums](downloads/3.3.4/SHA256SUMS.txt)):
 
-1. Unzip it onto the top level of a USB stick. Leave the inner `autoseat.heat-3.1.3.zip` zipped.
+1. Unzip it onto the top level of a USB stick. Leave the inner `autoseat.heat-3.3.4.zip` zipped.
 2. Car parked, head unit fully started: insert the stick and approve **Execute**. Wait about 30 seconds.
-3. `Auto-Seat-3.1.3-Install.log` on the stick ends with `RESULT: PASS`, or `RESULT: FAIL` and the reason.
+3. `Auto-Seat-3.3.4-Install.log` on the stick ends with `RESULT: PASS`, or `RESULT: FAIL` and the reason.
 
 Updating from Auto Seat 2.0 / 3.x keeps your settings. If you have the old **Cold-start Heat** (`coldstart.heat`) package, uninstall it first; the two would fight over the seats. Don't run another automatic seat mod alongside Auto Seat for the same reason.
 
@@ -75,12 +87,10 @@ Source layout: `app/` (Android app, Java), `package/` (NEMESIS package: `NEMESIS
 
 MIT licensed — inspect it, fork it, adapt it (with AI tools too), and keep the license and credits. Issues are welcome, especially reports from other cars: include model, year, trim, market, the full firmware name, NEMESIS version and what happened. Please don't post keys or private vehicle data. AI-written fixes can be wrong; test carefully, parked first.
 
-## Planned (not in 3.1.3)
+## Planned (not in 3.3.4)
 
-- Temperature tiers: a stronger level as it gets colder or hotter.
-- Passenger detection: only heat or ventilate the passenger seat when someone is sitting there.
 - Refusing to install alongside other automatic seat mods.
-- A faster start (currently about 9–15 seconds after ignition).
+- A faster start.
 
 These are plans, not promises.
 

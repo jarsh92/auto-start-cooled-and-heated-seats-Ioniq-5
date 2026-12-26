@@ -18,13 +18,15 @@ import org.robolectric.annotation.GraphicsMode;
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = 33, manifest = Config.NONE, qualifiers = "w1280dp-h407dp-hdpi")
 public class ScreenshotTest {
-    void shot(boolean settings, String file) throws Exception {
+    void shot(boolean settings, String file) throws Exception { shot(settings, false, file); }
+    void shot(boolean settings, boolean steps, String file) throws Exception {
         LayoutTest.UiHarness a = Robolectric.buildActivity(LayoutTest.UiHarness.class).setup().get();
         a.thresholdF = 62; a.wheel = true; a.seatDrv = 3; a.seatPass = 0;
         a.coolEnabled = true; a.coolAboveF = 67; a.ventDrv = 3; a.ventPass = 0;
         Thread.sleep(1500);
         org.robolectric.shadows.ShadowLooper.idleMainLooper();
         a.loadError = "";
+        if (steps) { a.heatSteps = true; a.ventSteps = true; a.lastTempF = 31; a.heatT[0] = 59; }
         a.buildScreen();
         if (settings) a.showSettings(true);
         View root = ((ViewGroup) a.findViewById(android.R.id.content)).getChildAt(0);
@@ -36,6 +38,7 @@ public class ScreenshotTest {
         bmp.compress(Bitmap.CompressFormat.PNG, 100, out);
         out.close();
     }
-    @Test public void drawMain() throws Exception { shot(false, "/home/claude/as312/screen-main.png"); }
-    @Test public void drawSettings() throws Exception { shot(true, "/home/claude/as312/screen-settings.png"); }
+    @Test public void drawMain() throws Exception { shot(false, "/home/claude/as333/screen-one-level.png"); }
+    @Test public void drawSteps() throws Exception { shot(false, true, "/home/claude/as333/screen-steps.png"); }
+    @Test public void drawSettings() throws Exception { shot(true, "/home/claude/as333/screen-settings.png"); }
 }

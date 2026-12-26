@@ -14,7 +14,7 @@ import org.robolectric.annotation.Config;
 import static org.junit.Assert.*;
 
 /**
- * Auto Seat 3.1.2 layout and behaviour on Android 4.4 (written with Claude).
+ * Auto Seat 3.2.0 layout and behaviour on Android 4.4 (written with Claude).
  * Every control must sit inside the window with no scrolling needed, at the
  * head unit's possible sizes. Picking a level is never a command; Apply,
  * Test, All Off and Save send exactly what 2.0 sent.
@@ -92,8 +92,9 @@ public class LayoutTest {
         View root = ((ViewGroup) a.findViewById(android.R.id.content)).getChildAt(0);
         layout(root, w, h);
         fits(root, a, w, h, "Main");
-        for (String label : new String[] {"Save", "Settings", "Close", "Test heating now", "Test ventilation now",
-                "All Off · Both seats + steering wheel"}) assertNotNull(label, find(root, label));
+        for (String label : new String[] {"Save", "Settings", "Close", "Test now", "All Off", "One level", "Steps"})
+            assertNotNull(label, find(root, label));
+        assertEquals(View.VISIBLE, a.heatOneBody.getVisibility()); assertEquals(View.GONE, a.heatStepsBody.getVisibility());
         assertEquals("All changes saved", a.saveState.getText().toString());
 
         // Picking a level changes the setting only; nothing is sent.
@@ -109,9 +110,10 @@ public class LayoutTest {
         a.wheelSeg[0].performClick(); assertFalse(a.wheel);
         a.heatTestBtn.performClick(); assertTrue(a.sent.get(4).endsWith(" heat 0 1 0"));
         a.ventTestBtn.performClick(); assertTrue(a.sent.get(5).endsWith(" vent 3 2"));
-        find(root, "All Off · Both seats + steering wheel").performClick(); assertTrue(a.sent.get(6).endsWith(" off"));
+        a.allOffBtn.performClick(); assertTrue(a.sent.get(6).endsWith(" off"));
         find(root, "Save").performClick();
-        assertTrue(a.sent.get(7), a.sent.get(7).endsWith(" save 1 62 0 1 0 0 1 67 3 2 0"));
+        // 3.2.0: one-level values, then the step settings (One level on both sides, starting steps).
+        assertTrue(a.sent.get(7), a.sent.get(7).endsWith(" save 1 62 0 1 0 0 1 67 3 2 0 0 50 38 25 1 2 3 0 1 2 0 1 1 0 75 85 95 1 2 3 0 0 1 1"));
 
         // Settings behind the gear: main page hides, settings fit too, Done brings it back.
         find(root, "Settings").performClick();
@@ -120,12 +122,86 @@ public class LayoutTest {
         assertEquals(View.GONE, a.mainPage.getVisibility());
         fits(root, a, w, h, "Settings");
         a.enBtn.performClick(); assertFalse(a.enabled);
+        assertEquals("Buckled", a.passBtn.getText().toString());
+        a.passBtn.performClick(); assertFalse(a.passBuckled); assertEquals("Always", a.passBtn.getText().toString());
         find(root, "Done").performClick();
         layout(root, w, h);
         assertEquals(View.VISIBLE, a.mainPage.getVisibility());
         assertNotNull(find(root, "Settings"));
         a.finish();
     }
+
+    // 3.2.0 temperature steps on both sides, last start 31 °F (Cold heating step).
+    private void checkSteps(int w, int h) {
+        UiHarness a = Robolectric.buildActivity(UiHarness.class).get();
+        a.thresholdF = 59; a.coolEnabled = true; a.coolAboveF = 67;
+        a.heatSteps = true; a.ventSteps = true; a.lastTempF = 31;
+        a.buildScreen();
+        View root = ((ViewGroup) a.findViewById(android.R.id.content)).getChildAt(0);
+        layout(root, w, h);
+        fits(root, a, w, h, "Steps");
+        assertEquals(View.GONE, a.heatOneBody.getVisibility()); assertEquals(View.VISIBLE, a.heatStepsBody.getVisibility());
+        assertEquals(View.VISIBLE, a.ventStepsBody.getVisibility());
+        assertTrue(a.heatStepsBtn.isSelected()); assertFalse(a.heatOneBtn.isSelected());
+        assertEquals("COLD · NOW", a.heatHeadName[1].getText().toString());
+        assertEquals("COOL", a.heatHeadName[0].getText().toString());
+        assertEquals("38°F", a.heatHeadTemp[1].getText().toString());
+        assertEquals("Last start 31 °F → Cold heating step", a.statusLabel.getText().toString());
+        // Tapping a cell steps the level; nothing is sent.
+        assertEquals("Low", a.heatDrvCells[0].getText().toString());
+        a.heatDrvCells[0].performClick(); assertEquals(2, a.heatDrv[0]); assertEquals("Med", a.heatDrvCells[0].getText().toString());
+        a.heatDrvCells[2].performClick(); assertEquals(0, a.heatDrv[2]); assertEquals("Off", a.heatDrvCells[2].getText().toString());
+        a.heatWhlCells[0].performClick(); assertEquals(1, a.heatWhl[0]); assertEquals("On", a.heatWhlCells[0].getText().toString());
+        a.heatWhlCells[0].performClick(); assertEquals(0, a.heatWhl[0]);
+        assertTrue(a.sent.isEmpty()); assertEquals("Unsaved changes", a.saveState.getText().toString());
+        // Test now sends the step the last start used (Cold), or the hottest vent step.
+        a.heatTestBtn.performClick(); assertTrue(a.sent.get(0), a.sent.get(0).endsWith(" heat 1 2 1"));
+        assertTrue(a.sent.get(0).startsWith("Heating test (Cold step)|"));
+        a.ventTestBtn.performClick(); assertTrue(a.sent.get(1), a.sent.get(1).endsWith(" vent 3 1"));
+        // - and + move a step's temperature, but never past its neighbour.
+        a.heatMinus[0].performClick(); assertEquals(49, a.heatT[0]); assertEquals("49°F", a.heatHeadTemp[0].getText().toString());
+        for (int i = 0; i < 20; i++) a.heatPlus[2].performClick();
+        assertEquals(37, a.heatT[2]);
+        for (int i = 0; i < 20; i++) a.ventMinus[1].performClick();
+        assertEquals(76, a.ventT[1]);
+        assertEquals(2, a.sent.size());
+        // Save sends both modes and every step.
+        find(root, "Save").performClick();
+        assertTrue(a.sent.get(2), a.sent.get(2).endsWith(" save 1 59 1 0 0 0 1 67 0 0 0 1 49 38 37 2 2 0 0 1 2 0 1 1 1 75 76 95 1 2 3 0 0 1 1"));
+        // Ventilation starting at or below heating is refused before anything is sent.
+        a.ventT[0] = 45; find(root, "Save").performClick(); assertEquals(3, a.sent.size());
+        a.ventT[0] = 75;
+        // A hot start marks the ventilation step instead.
+        a.lastTempF = 88; a.refresh();
+        assertEquals("HOT · NOW", a.ventHeadName[1].getText().toString());
+        assertEquals("COLD", a.heatHeadName[1].getText().toString());
+        // Back to One level: the 3.1.3 controls return, step values are kept.
+        a.heatOneBtn.performClick();
+        layout(root, w, h);
+        assertEquals(View.VISIBLE, a.heatOneBody.getVisibility()); assertFalse(a.heatSteps); assertEquals(49, a.heatT[0]);
+        fits(root, a, w, h, "Mixed");
+        a.finish();
+    }
+
+    // Settings read from a 3.1.3 install (no step values yet) and a damaged one.
+    @Test public void readsOldAndDamagedSettings() {
+        UiHarness a = Robolectric.buildActivity(UiHarness.class).get();
+        java.util.Map<String, String> v = new java.util.HashMap<String, String>();
+        v.put("threshold_f", "59"); v.put("seat_drv", "3"); v.put("heat_mode", ""); v.put("last_temp_f", "");
+        a.applyValues(v);
+        assertEquals(59, a.thresholdF); assertFalse(a.heatSteps);
+        assertArrayEquals(new int[] {50, 38, 25}, a.heatT); assertArrayEquals(new int[] {1, 2, 3}, a.heatDrv);
+        assertEquals(MainActivity.NO_TEMP, a.lastTempF);
+        v.put("heat_mode", "1"); v.put("heat_t1", "30"); v.put("heat_t2", "40"); v.put("heat_t3", "20"); v.put("last_temp_f", "47");
+        a.applyValues(v);
+        assertTrue(a.heatSteps); assertArrayEquals("out-of-order steps fall back", new int[] {50, 38, 25}, a.heatT);
+        assertEquals(47, a.lastTempF);
+        a.finish();
+    }
+    @Test public void stepsFitCarWindowMeasured() { checkSteps(1280, 407); }
+    @Test public void stepsFitCarWindowWithMargin() { checkSteps(1280, 390); }
+    @Test public void stepsFitStandardDensity() { checkSteps(1920, 720); }
+    @Test public void stepsFitHighDensity() { checkSteps(1280, 480); }
 
     @Test public void fitsHeadUnitStandardDensity() { check(1920, 720); }
     @Test public void fitsWithStatusBar() { check(1920, 640); }

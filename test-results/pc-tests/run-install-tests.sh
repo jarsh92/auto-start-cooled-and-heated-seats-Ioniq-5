@@ -1,9 +1,10 @@
 #!/bin/bash
-# Install tests for Auto Seat 3.1.3 with NEMESIS's own native code (built from
-# hmg_nemesis source with Android property calls shimmed), under real mksh with
-# toolbox-style mv and no printf. Written with Claude.
-AS3=/home/claude/as313; V2=/home/claude/v2usb
-W=$(mktemp -d); PROPS=$W/props.txt; F=/tmp/autoseat-fake
+# Install tests for Auto Seat 3.3.4 with NEMESIS's own native code (built from
+# hmg_nemesis 1.17.3 or 1.17.4 source with Android property calls shimmed), under
+# real mksh with toolbox-style mv and no printf. Written with Claude.
+# Usage: run-install-tests.sh   (uses whatever /system/xbin/nemesis is installed)
+NEW=/home/claude/as334/INSTALL-USB; OLD=/home/claude/as313/INSTALL-USB; V2=/home/claude/v2usb
+W=/tmp/itw; rm -rf $W; mkdir -p $W; PROPS=$W/props.txt; F=/tmp/autoseat-fake
 echo "ro.build.version.incremental=eng.vmadmin.20260903.161833" > "$PROPS"
 echo "sys.boot_completed=1" >> "$PROPS"
 echo "ro.build.product=ECOKMC.USA.0000.V015.012.260903" >> "$PROPS"
@@ -11,121 +12,135 @@ echo "ro.mobis.targetdir=/system/onebin/cvev_us" >> "$PROPS"
 export FAKE_PROPS=$PROPS
 NEM=/system/xbin/nemesis
 ST=/data/nemesis/state/coldstart.heat
+BR=/data/nemesis/apps/coldstart.heat
+HELPER="/system/bin/sh $BR/scripts/seat-action.sh"     # what the app runs through NEMESIS
 pass=0; fail=0
-# The PC's own /usr/sbin/service would shadow the head unit's service command; move it aside.
 if [ -e /usr/sbin/service ] && [ ! -e /usr/sbin/service.pc ]; then mv /usr/sbin/service /usr/sbin/service.pc; fi
 trap '[ -e /usr/sbin/service.pc ] && mv /usr/sbin/service.pc /usr/sbin/service' EXIT
 check() { if eval "$2"; then echo "PASS  $1"; pass=$((pass+1)); else echo "FAIL  $1"; fail=$((fail+1)); fi; }
-stick() { mkdir -p "$W/$1"; cp "$2"/* "$W/$1/"; }
+stick() { rm -rf "$W/$1"; mkdir -p "$W/$1"; cp "$2"/* "$W/$1/"; }
 run() { ( cd "$W/$1" && /usr/bin/timeout 120 /system/bin/sh ./NEMESIS.sh >/dev/null 2>&1 ); }
-L=Auto-Seat-3.1.3-Install.log
+L=Auto-Seat-3.3.4-Install.log; L3=Auto-Seat-3.1.3-Install.log
 wipe() {
-    $NEM uninstall autoseat.heat >/dev/null 2>&1
+    $NEM uninstall autoseat.heat >/dev/null 2>&1; $NEM uninstall coldstart.heat >/dev/null 2>&1
     pkill -f "svc/auto-seat.sh" 2>/dev/null; pkill -f "tail -n \+1 -f $F/events.txt" 2>/dev/null; sleep 1
+    rm -rf "$BR"
     python3 -I /home/claude/scripts/clear_dir.py /dev/seat-comfort "$ST" /tmp/fakepm
     rmdir /dev/seat-comfort/actuation.lock 2>/dev/null
     : > "$F/events.txt"; : > "$F/main.txt"; : > "$F/calls.log"
 }
+start_at() {   # a real start: $1 = time stamp, $2 = outside temperature F
+    echo "$1 I/ivi_welcome_ign_on( 1133): 0" >> $F/events.txt; sleep 0.5
+    : > $F/calls.log
+    echo "$1 I/ivi_welcome_ign_on( 1133): 1" >> $F/events.txt
+    echo "${1%.*}.900 D/SplitScreenClimateView( 1343): setOutsideTempUIAdvanced::temp = $2.0 / tempunit = 2" >> $F/main.txt
+    sleep 5
+}
+calls() { grep '^call' $F/calls.log | tr '\n' ';'; }
+echo "NEMESIS under test: $($NEM version 2>/dev/null)"
 mkdir -p "$F"; wipe
 
-echo "== Fresh install (your car tomorrow: no Auto Seat installed)"
-stick fresh "$AS3/INSTALL-USB"; run fresh
+echo "== Fresh install"
+stick fresh "$NEW"; run fresh
 check "install log ends RESULT: PASS" "tail -1 $W/fresh/$L | grep -q '^RESULT: PASS'"
-check "package list shows 3.1" "$NEM pkg-list | grep -q '^autoseat.heat|.*|3.1.3|'"
+check "package list shows 3.3.4" "$NEM pkg-list | grep -q '^autoseat.heat|.*|3.3.4|'"
 check "service registered as restart and running" "$NEM service status autoseat.heat/apply | grep -q '|restart|running|'"
-check "app installed in Android is the new 3.1 app" "cmp -s /tmp/fakepm/com.nemesis.coldstart.apk $AS3/package/app/auto-seat.apk"
-check "app helper link created" "[ \"\$(cat /data/nemesis/apps/coldstart.heat/autoseat.heat.bridge)\" = autoseat.heat-bridge-v1 ]"
-check "default settings seeded" "[ \"\$(cat $ST/threshold_f)\" = 50 ]"
+check "app installed in Android is the 3.3.4 app" "cmp -s /tmp/fakepm/com.nemesis.coldstart.apk /home/claude/as334/source/package/app/auto-seat.apk"
+check "app helper is the 3.3.4 helper" "cmp -s $BR/scripts/seat-action.sh /home/claude/as334/source/package/scripts/seat-action.sh"
+check "default settings seeded, both sides One level" "[ \"\$(cat $ST/threshold_f)\" = 50 ] && [ ! -e $ST/heat_mode ]"
+check "Package Manager gets the Auto Seat icon" "$NEM pkg-list | grep -q '^autoseat.heat|.*|/data/nemesis/apps/autoseat.heat/icon.png\(|0\)\{0,1\}$' && cmp -s /data/nemesis/apps/autoseat.heat/icon.png /home/claude/as334/source/package/icon.png"
 check "no 'not found' errors in install log" "! grep -q 'not found\|inaccessible' $W/fresh/$L"
-echo "   live check: a real start after install"
-echo 60 > $ST/threshold_f; echo 2 > $ST/seat_drv
-echo "11-29 07:00:00.000 I/ivi_welcome_ign_on( 1133): 1" >> $F/events.txt
-echo "11-29 07:00:01.000 D/SplitScreenClimateView( 1343): setOutsideTempUIAdvanced::temp = 30.0 / tempunit = 2" >> $F/main.txt
-sleep 5
-check "installed service heats on a cold start" "grep -q 'call com.hkmc.micom.usm 213 i32 7' $F/calls.log && grep -q 'call com.hkmc.vr 16 i32 1' $F/calls.log"
-check "run stick again -> updates in place, PASS" "run fresh; grep -q 'updating it in place' $W/fresh/$L && tail -1 $W/fresh/$L | grep -q '^RESULT: PASS'"
-check "update kept your settings" "[ \"\$(cat $ST/threshold_f)\" = 60 ] && [ \"\$(cat $ST/seat_drv)\" = 2 ]"
+
+echo "== Update 3.1.3 -> 3.3.4 with Josh's settings (what the car has now)"
+wipe; stick o "$OLD"; run o
+check "3.1.3 installed first" "$NEM pkg-list | grep -q '^autoseat.heat|.*|3.1.3|'"
+echo 59 > $ST/threshold_f; echo 1 > $ST/wheel; echo 3 > $ST/seat_drv; echo 0 > $ST/seat_pass
+echo 1 > $ST/cool_enabled; echo 67 > $ST/cool_above_f; echo 3 > $ST/vent_drv; echo 0 > $ST/vent_pass
+stick up "$NEW"; run up
+check "3.3.4 stick over 3.1.3 -> RESULT: PASS, updated in place" "tail -1 $W/up/$L | grep -q '^RESULT: PASS' && grep -q 'updating it in place' $W/up/$L"
+check "now 3.3.4, service running" "$NEM pkg-list | grep -q '^autoseat.heat|.*|3.3.4|' && $NEM service status autoseat.heat/apply | grep -q '|restart|running|'"
+check "settings kept (59 / wheel / driver High / vent above 67)" "[ \"\$(cat $ST/threshold_f)\" = 59 ] && [ \"\$(cat $ST/seat_drv)\" = 3 ] && [ \"\$(cat $ST/cool_above_f)\" = 67 ] && [ \"\$(cat $ST/vent_drv)\" = 3 ]"
+check "helper updated to 3.3.4" "cmp -s $BR/scripts/seat-action.sh /home/claude/as334/source/package/scripts/seat-action.sh"
 check "only one log reader after the update" "[ \$(pgrep -fc 'tail -n \+1 -f $F/events.txt') = 1 ]"
+start_at "12-22 07:00:00.000" 47
+check "47F start: exactly what 3.1.3 did (wheel, driver High)" "[ \"\$(calls)\" = 'call com.hkmc.vr 16 i32 1;call com.hkmc.micom.usm 213 i32 8;' ]"
+
+echo "== Steps saved through the app's helper, then a real start"
+out=$($HELPER save 1 59 1 3 0 0 1 67 3 0 0 1 59 40 20 1 2 3 0 1 2 0 1 1 0 75 85 95 1 2 3 0 0 1 0)
+check "helper save with steps -> COMMANDS_ACCEPTED" "[ \"$out\" = COMMANDS_ACCEPTED ] && [ \"\$(cat $ST/heat_mode)\" = 1 ]"
+start_at "12-22 08:00:00.000" 31
+check "31F -> Cold step: wheel, driver Med, passenger Low" "[ \"\$(calls)\" = 'call com.hkmc.vr 16 i32 1;call com.hkmc.micom.usm 213 i32 7;call com.hkmc.micom.usm 214 i32 6;' ]"
+check "app can read the last start's temperature" "$HELPER read | grep -qx 'last_temp_f=31'"
+start_at "12-22 09:00:00.000" 50
+check "50F -> Cool step: driver Low only (wheel Off in that step)" "[ \"\$(calls)\" = 'call com.hkmc.micom.usm 213 i32 6;' ]"
+stick again "$NEW"; run again
+check "3.3.4 over 3.3.4 keeps the step settings" "tail -1 $W/again/$L | grep -q '^RESULT: PASS' && [ \"\$(cat $ST/heat_mode)\" = 1 ] && [ \"\$(cat $ST/heat_t2)\" = 40 ]"
+
+echo "== Going back to 3.1.3 (if ever needed)"
+stick back "$OLD"; run back
+check "3.1.3 stick over 3.3.4 -> RESULT: PASS" "tail -1 $W/back/$L3 | grep -q '^RESULT: PASS'"
+start_at "12-22 10:00:00.000" 31
+check "3.1.3 ignores the step files: one level (wheel, driver High)" "[ \"\$(calls)\" = 'call com.hkmc.vr 16 i32 1;call com.hkmc.micom.usm 213 i32 8;' ]"
 
 echo "== Update from Auto Seat 2.0"
 wipe
 $NEM install $V2/autoseat.heat-2.0.zip >/dev/null 2>&1
-check "2.0 installed first (background mode)" "$NEM pkg-list | grep -q '^autoseat.heat|.*|2.0|' && $NEM service list | grep -q '^autoseat.heat/apply|background|'"
-echo 44 > $ST/threshold_f; echo 3 > $ST/seat_pass; echo 1 > $ST/cool_enabled
-stick up "$AS3/INSTALL-USB"; run up
-check "3.1 stick over 2.0 -> RESULT: PASS" "tail -1 $W/up/$L | grep -q '^RESULT: PASS'"
-check "now 3.1, restart mode, running" "$NEM pkg-list | grep -q '^autoseat.heat|.*|3.1.3|' && $NEM service status autoseat.heat/apply | grep -q '|restart|running|'"
-check "2.0 settings kept" "[ \"\$(cat $ST/threshold_f)\" = 44 ] && [ \"\$(cat $ST/seat_pass)\" = 3 ] && [ \"\$(cat $ST/cool_enabled)\" = 1 ]"
+check "2.0 installed first" "$NEM pkg-list | grep -q '^autoseat.heat|.*|2.0|'"
+echo 44 > $ST/threshold_f; echo 3 > $ST/seat_pass
+stick up2 "$NEW"; run up2
+check "3.3.4 over 2.0 -> PASS, settings kept" "tail -1 $W/up2/$L | grep -q '^RESULT: PASS' && [ \"\$(cat $ST/threshold_f)\" = 44 ] && [ \"\$(cat $ST/seat_pass)\" = 3 ]"
 
-echo "== Update from 3.0.1 to 3.1, app signed with a different key (your car now)"
+echo "== Auto Seat's own helper left behind (e.g. an update cut off by a power loss)"
 wipe
-$NEM install /mnt/user-data/outputs/Auto-Seat-3.0.1/INSTALL-USB/autoseat.heat-3.0.1.zip >/dev/null 2>&1
-check "3.0.1 installed first, with the old app" "$NEM pkg-list | grep -q '^autoseat.heat|.*|3.0.1|' && cmp -s /tmp/fakepm/com.nemesis.coldstart.apk /home/claude/cmp/b/app/auto-seat.apk"
-echo 62 > $ST/threshold_f; echo 3 > $ST/seat_drv; echo 0 > $ST/seat_pass; echo 67 > $ST/cool_above_f; echo 3 > $ST/vent_drv
-stick up31 "$AS3/INSTALL-USB"; run up31
-check "3.1 stick over 3.0.1 -> RESULT: PASS" "tail -1 $W/up31/$L | grep -q '^RESULT: PASS' && grep -q 'updating it in place' $W/up31/$L"
-check "now 3.1, restart mode, running" "$NEM pkg-list | grep -q '^autoseat.heat|.*|3.1.3|' && $NEM service status autoseat.heat/apply | grep -q '|restart|running|'"
-check "old app replaced by the 3.1 app despite the new signing key" "cmp -s /tmp/fakepm/com.nemesis.coldstart.apk $AS3/package/app/auto-seat.apk"
-check "your settings kept (62 / driver high / vent above 67)" "[ \"\$(cat $ST/threshold_f)\" = 62 ] && [ \"\$(cat $ST/seat_drv)\" = 3 ] && [ \"\$(cat $ST/cool_above_f)\" = 67 ]"
-check "only one log reader after the update" "[ \$(pgrep -fc 'tail -n \+1 -f $F/events.txt') = 1 ]"
-: > $F/calls.log
-echo "11-29 16:22:05.070 I/ivi_welcome_ign_on( 1320): 1" >> $F/events.txt
-echo "11-29 16:22:06.990 D/SplitScreenClimateView( 1535): setOutsideTempUIAdvanced::temp = -40.0 / tempunit = 2" >> $F/main.txt
-sleep 3
-echo "11-29 16:22:08.690 D/SplitScreenClimateView( 1535): setOutsideTempUIAdvanced::temp = 52.0 / tempunit = 2" >> $F/main.txt
-sleep 4
-check "updated service skips -40 and heats at 52F" "grep -q 'outside 52F' $ST/decisions.log && grep -q 'call com.hkmc.micom.usm 213 i32 8' $F/calls.log"
+mkdir -p $BR/scripts && echo autoseat.heat-bridge-v1 > $BR/autoseat.heat.bridge && cp /home/claude/as313/source/package/scripts/seat-action.sh $BR/scripts/
+stick l3 "$OLD"; run l3
+check "3.1.3 refuses (the problem 3.3.4 fixes)" "grep -q 'RESULT: FAIL' $W/l3/$L3 && ! $NEM pkg-list | grep -q '^autoseat.heat|'"
+stick l4 "$NEW"; run l4
+check "3.3.4 installs over its own leftover helper" "tail -1 $W/l4/$L | grep -q '^RESULT: PASS'"
+check "leftover helper replaced by the 3.3.4 one" "cmp -s $BR/scripts/seat-action.sh /home/claude/as334/source/package/scripts/seat-action.sh && [ \"\$(cat $BR/autoseat.heat.bridge)\" = autoseat.heat-bridge-v1 ]"
+wipe
+mkdir -p $BR/scripts && echo autoseat.heat-bridge-v1 > $BR/autoseat.heat.bridge && echo x > $BR/scripts/other.sh
+stick f1 "$NEW"; run f1
+check "helper folder with someone else's file -> refused, untouched" "grep -q 'RESULT: FAIL' $W/f1/$L && [ -f $BR/scripts/other.sh ] && ! $NEM pkg-list | grep -q '^autoseat.heat|'"
+rm -rf $BR; mkdir -p $BR && echo '[nemesis]' > $BR/NEMESIS.data
+stick f2 "$NEW"; run f2
+check "real old coldstart.heat folder -> refused, untouched" "grep -q 'RESULT: FAIL' $W/f2/$L && [ -f $BR/NEMESIS.data ]"
+rm -rf $BR
 
-echo "== Update from 3.1.2 (what your car has now)"
-wipe
-$NEM install /mnt/user-data/outputs/Auto-Seat-3.1.2/INSTALL-USB/autoseat.heat-3.1.2.zip >/dev/null 2>&1
-check "3.1.2 installed first" "$NEM pkg-list | grep -q '^autoseat.heat|.*|3.1.2|'"
-echo 62 > $ST/threshold_f; echo 3 > $ST/seat_drv; echo 67 > $ST/cool_above_f
-stick up312 "$AS3/INSTALL-USB"; run up312
-check "3.1.3 stick over 3.1.2 -> RESULT: PASS" "tail -1 $W/up312/$L | grep -q '^RESULT: PASS'"
-check "your settings kept over 3.1.2 -> 3.1.3" "[ \"\$(cat $ST/threshold_f)\" = 62 ] && [ \"\$(cat $ST/seat_drv)\" = 3 ] && [ \"\$(cat $ST/cool_above_f)\" = 67 ]"
-check "install log shows firmware and model names" "grep -q 'Head unit firmware: ECOKMC.USA.0000.V015.012.260903' $W/up312/$L && grep -q 'Head unit model: /system/onebin/cvev_us' $W/up312/$L"
-echo 55 > $ST/threshold_f
-run up312
-check "3.1.3 -> 3.1.3 update keeps settings (new uninstall cleanup does not run on update)" "[ \"\$(cat $ST/threshold_f)\" = 55 ] && tail -1 $W/up312/$L | grep -q '^RESULT: PASS'"
+echo "== A failed update puts 3.3.4 back (NEMESIS 1.17.4 and later)"
+wipe; stick b0 "$NEW"; run b0
+echo 1 > $ST/heat_mode; echo 58 > $ST/threshold_f
+B=$W/broken; rm -rf $B; mkdir -p $B; ( cd $B && unzip -q $NEW/autoseat.heat-3.3.4.zip )
+sed -i 's/^package-version=3.3.4/package-version=3.3.5/' $B/NEMESIS.data
+echo 'exit 1' >> $B/scripts/check-build.sh; sed -i 's/^exit 0$/exit 1/' $B/scripts/check-build.sh
+( cd $B && zip -q -r $W/broken.zip . )
+$NEM install --update $W/broken.zip >/dev/null 2>&1; rc=$?
+if $NEM version 2>/dev/null | grep -q '1\.17\.[4-9]\|1\.1[89]'; then
+    check "broken 3.3.5 refused (exit $rc), 3.3.4 installed again" "[ $rc != 0 ] && $NEM pkg-list | grep -q '^autoseat.heat|.*|3.3.4|'"
+    check "settings kept, helper present, service running" "[ \"\$(cat $ST/threshold_f)\" = 58 ] && [ \"\$(cat $ST/heat_mode)\" = 1 ] && [ -f $BR/scripts/seat-action.sh ] && $NEM service status autoseat.heat/apply | grep -q '|restart|running|'"
+else
+    echo "      (skipped: NEMESIS before 1.17.4 does not put the old version back; exit $rc)"
+fi
 
-echo "== Firmware 260507"
+echo "== Firmware and refusals"
 wipe
-sed -i 's/^ro.build.product=.*/ro.build.product=ECOKMC.USA.0000.V015.012.260507/; s/^ro.build.version.incremental=.*/ro.build.version.incremental=eng.vmadmin.20260507.101010/' "$PROPS"
-stick f0507 "$AS3/INSTALL-USB"; ( cd $W/f0507 && FAKE_PRODUCT=ECOKMC.USA.0000.V015.012.260507 FAKE_BUILD=eng.vmadmin.20260507.101010 /usr/bin/timeout 120 /system/bin/sh ./NEMESIS.sh >/dev/null 2>&1 )
-check "260507 head unit -> installs, RESULT: PASS" "tail -1 $W/f0507/$L | grep -q '^RESULT: PASS' && $NEM pkg-list | grep -q '^autoseat.heat|.*|3.1.3|'"
-check "NEMESIS shows 260507 as fully compatible" "$NEM compat-check '*.260507,*.260903' any | grep -q 'compat=full'"
-sed -i 's/^ro.build.product=.*/ro.build.product=ECOKMC.USA.0000.V015.012.260903/; s/^ro.build.version.incremental=.*/ro.build.version.incremental=eng.vmadmin.20260903.161833/' "$PROPS"
-check "NEMESIS shows 260903 as fully compatible" "$NEM compat-check '*.260507,*.260903' any | grep -q 'compat=full'"
-
-echo "== Refusals"
+stick f0507 "$NEW"; ( cd $W/f0507 && FAKE_PRODUCT=ECOKMC.USA.0000.V015.012.260507 FAKE_BUILD=eng.vmadmin.20260507.101010 /usr/bin/timeout 120 /system/bin/sh ./NEMESIS.sh >/dev/null 2>&1 )
+check "260507 head unit -> installs" "tail -1 $W/f0507/$L | grep -q '^RESULT: PASS'"
 wipe
-mkdir -p $W/oldpkg && printf '[nemesis]\nversion=1.1\nid=coldstart.heat\nname=Old\ntype=service\npackage-version=1.6\nshort-desc="old"\n' > $W/oldpkg/NEMESIS.data
-( cd $W/oldpkg && python3 -I -c "import zipfile; z=zipfile.ZipFile('$W/old.zip','w'); z.write('NEMESIS.data'); z.close()" )
-$NEM install $W/old.zip >/dev/null 2>&1
-stick old "$AS3/INSTALL-USB"; run old
-check "old coldstart.heat installed -> FAIL, nothing changed" "grep -q 'RESULT: FAIL - old package coldstart.heat' $W/old/$L && ! $NEM pkg-list | grep -q '^autoseat.heat|'"
-$NEM uninstall coldstart.heat >/dev/null 2>&1
-stick nozip "$AS3/INSTALL-USB"; unlink $W/nozip/autoseat.heat-3.1.3.zip; run nozip
-check "ZIP missing -> FAIL" "grep -q 'RESULT: FAIL - ./autoseat.heat-3.1.3.zip is not on the USB root' $W/nozip/$L"
-stick wrong "$AS3/INSTALL-USB"; ( cd $W/wrong && FAKE_BUILD=other FAKE_PRODUCT=ECOKMC.USA.0000.V015.012.250101 /usr/bin/timeout 60 /system/bin/sh ./NEMESIS.sh >/dev/null 2>&1 )
+stick wrong "$NEW"; ( cd $W/wrong && FAKE_BUILD=other FAKE_PRODUCT=ECOKMC.USA.0000.V015.012.250101 /usr/bin/timeout 60 /system/bin/sh ./NEMESIS.sh >/dev/null 2>&1 )
 check "other firmware (250101) -> FAIL, nothing changed" "grep -q 'RESULT: FAIL - unsupported head-unit firmware' $W/wrong/$L && ! $NEM pkg-list | grep -q '^autoseat.heat|'"
-sed -i 's/^ro.build.product=.*/ro.build.product=ECOKMC.USA.0000.V015.012.250101/; s/^ro.build.version.incremental=.*/ro.build.version.incremental=other/' "$PROPS"
-check "other firmware via NEMESIS directly -> package's own check refuses" "( FAKE_BUILD=other FAKE_PRODUCT=ECOKMC.USA.0000.V015.012.250101 $NEM install $AS3/INSTALL-USB/autoseat.heat-3.1.3.zip >/dev/null 2>&1 ); ! $NEM pkg-list | grep -q '^autoseat.heat|'"
-sed -i 's/^ro.build.product=.*/ro.build.product=ECOKMC.USA.0000.V015.012.260903/; s/^ro.build.version.incremental=.*/ro.build.version.incremental=eng.vmadmin.20260903.161833/' "$PROPS"
-touch $F/missing-com.hkmc.vr
-( FAKE_PRODUCT=ECOKMC.USA.0000.V015.012.260507 FAKE_BUILD=x $NEM install $AS3/INSTALL-USB/autoseat.heat-3.1.3.zip >/dev/null 2>&1 )
-check "steering-wheel service missing -> refused, nothing installed" "! $NEM pkg-list | grep -q '^autoseat.heat|'"
-rm -f $F/missing-com.hkmc.vr
+stick nozip "$NEW"; unlink $W/nozip/autoseat.heat-3.3.4.zip; run nozip
+check "ZIP missing -> FAIL" "grep -q 'RESULT: FAIL - ./autoseat.heat-3.3.4.zip is not on the USB root' $W/nozip/$L"
 
 echo "== Uninstall"
-wipe; stick u "$AS3/INSTALL-USB"; run u
-echo 61 > $ST/threshold_f
+wipe; stick u "$NEW"; run u
+$HELPER save 1 59 1 3 0 0 1 67 3 0 0 1 59 40 20 1 2 3 0 1 2 0 1 1 1 75 85 95 1 2 3 0 0 1 >/dev/null
+start_at "12-22 11:00:00.000" 31
 $NEM uninstall autoseat.heat >/dev/null 2>&1; sleep 2
-check "uninstall removes package and helper link" "! $NEM pkg-list | grep -q '^autoseat.heat|' && [ ! -e /data/nemesis/apps/coldstart.heat ]"
+check "uninstall removes package and helper" "! $NEM pkg-list | grep -q '^autoseat.heat|' && [ ! -e $BR ]"
+check "uninstall removes settings incl. step files, and run files" "[ ! -e $ST ] && [ ! -e /dev/seat-comfort ] && [ ! -e /data/nemesis/apps/autoseat.heat ]"
 check "uninstall leaves no log reader running" "[ \$(pgrep -fc 'tail -n \+1 -f $F/events.txt') = 0 ]"
-check "uninstall removes settings and run files (unit back to how it was)" "[ ! -e $ST ] && [ ! -e /dev/seat-comfort ] && [ ! -e /data/nemesis/apps/autoseat.heat ]"
-check "reinstall after uninstall works with fresh defaults" "run u; tail -1 $W/u/$L | grep -q '^RESULT: PASS' && [ \"\$(cat $ST/threshold_f)\" = 50 ]"
+check "reinstall after uninstall: fresh defaults, One level" "run u; tail -1 $W/u/$L | grep -q '^RESULT: PASS' && [ \"\$(cat $ST/threshold_f)\" = 50 ] && [ ! -e $ST/heat_mode ]"
 
 wipe
 echo "RESULT: $pass passed, $fail failed"

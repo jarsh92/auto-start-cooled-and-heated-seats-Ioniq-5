@@ -28,12 +28,22 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * ventilation side by side, Save always in the header, levels picked directly,
  * rarely used settings behind the gear. Settings files, seat commands, Apply,
  * Test and All Off behave exactly as in 2.0.
+ *
+ * 3.2.0 (written with Claude, Dec 2026): temperature steps. Each side has a
+ * "One level / Steps" switch. One level is the 3.1.3 screen and behaviour. Steps
+ * shows three columns (heating: Cool, Cold, Freezing; ventilation: Warm, Hot,
+ * Very hot), each with its own temperature (- / +) and a level per seat (tap to
+ * change). The column the last start's temperature falls in is outlined green.
+ * All Off moved into the header so the step grid fits the car's 407 dp window.
  */
 public class MainActivity extends Activity {
 
     static final String STATE = "/data/nemesis/state/coldstart.heat";
     static final String NEM = "/system/xbin/nemesis";
     static final String[] SEAT = { "Off", "Low", "Med", "High" };
+    static final String[] HEAT_STEP = { "Cool", "Cold", "Freezing" };
+    static final String[] VENT_STEP = { "Warm", "Hot", "Very hot" };
+    static final int NO_TEMP = Integer.MIN_VALUE;
 
     String loadError = "";
     boolean enabled = true;
@@ -49,10 +59,25 @@ public class MainActivity extends Activity {
     boolean diag = false;      // optional persistent diagnostic logging (default off)
     boolean dirty = false;     // settings changed since load or last successful save
 
+    // 3.2.0 temperature steps. Same starting values as the background service.
+    boolean heatSteps = false, ventSteps = false;
+    final int[] heatT = {50, 38, 25}, heatDrv = {1, 2, 3}, heatPas = {0, 1, 2}, heatWhl = {0, 1, 1};
+    final int[] ventT = {75, 85, 95}, ventStepDrv = {1, 2, 3}, ventStepPas = {0, 0, 1};
+    boolean passBuckled = true;   // 3.3.3: passenger only when seated and buckled
+    Button passBtn, tapped;
+    int lastTempF = NO_TEMP;   // outside temperature of the last start, from the service
+
     TextView thrLabel, coolLabel, statusLabel, saveState;
-    Button saveBtn, gearBtn, enBtn, unitBtn, diagBtn;
+    Button saveBtn, gearBtn, enBtn, unitBtn, diagBtn, allOffBtn;
     Button heatTestBtn, ventTestBtn, applyDrvVent, applyPassVent, applyDrvHeat, applyPassHeat;
     Button[] drvHeatSeg, passHeatSeg, drvVentSeg, passVentSeg, wheelSeg, coolSeg;
+    Button heatOneBtn, heatStepsBtn, ventOneBtn, ventStepsBtn;
+    LinearLayout heatOneBody, heatStepsBody, ventOneBody, ventStepsBody;
+    Button[] heatDrvCells, heatPasCells, heatWhlCells, ventDrvCells, ventPasCells;
+    final Button[] heatMinus = new Button[3], heatPlus = new Button[3], ventMinus = new Button[3], ventPlus = new Button[3];
+    final LinearLayout[] heatHeads = new LinearLayout[3], ventHeads = new LinearLayout[3];
+    final TextView[] heatHeadName = new TextView[3], heatHeadTemp = new TextView[3];
+    final TextView[] ventHeadName = new TextView[3], ventHeadTemp = new TextView[3];
     final ArrayList<Button> commandButtons = new ArrayList<Button>();
     static final AtomicBoolean commandBusy = new AtomicBoolean(false);
 
@@ -82,11 +107,15 @@ public class MainActivity extends Activity {
     static final int OFF_SEL = Color.rgb(74, 79, 91);
     static final int COLUMN = Color.rgb(35, 38, 45);
     static final int TEXT = Color.rgb(243, 241, 233);
+    static final int NOW = Color.rgb(60, 207, 134);          // green: the step the last start used
+    static final int[] HEAT_LEVEL = { GRAPHITE, Color.rgb(112, 36, 36), Color.rgb(158, 38, 38), HEAT };
+    static final int[] VENT_LEVEL = { GRAPHITE, Color.rgb(24, 52, 112), Color.rgb(16, 62, 168), BLUE };
     SeekBar heatBar, ventBar;
     SeekBar heatSlider() { return heatBar; }
     SeekBar ventSlider() { return ventBar; }
     static final int SLIDER = 48; // dp; tall enough for the whole thumb on the car
     static final int ROW = 48;   // dp; every touch target is at least 48 dp
+    static final int HEAD = 52;  // dp; step temperature row
     LinearLayout mainPage, settingsPage;
     ScrollView bodyScroll;
 
@@ -101,7 +130,7 @@ public class MainActivity extends Activity {
         card.setStroke(dp(1), Color.rgb(88, 93, 104));
         frame.setBackground(card);
 
-        // Header: icon, name + save state, Save, gear, Close.
+        // Header: icon, name + save state + status, All Off, Save, gear, Close.
         LinearLayout heading = new LinearLayout(this);
         heading.setGravity(Gravity.CENTER_VERTICAL);
         ImageView icon = new ImageView(this);
@@ -114,10 +143,22 @@ public class MainActivity extends Activity {
         TextView name = new TextView(this);
         name.setText("Auto Seat"); name.setTextColor(Color.WHITE); name.setTextSize(22);
         brand.addView(name);
+        LinearLayout sub = new LinearLayout(this);
+        sub.setGravity(Gravity.CENTER_VERTICAL);
         saveState = hint("");
         saveState.setPadding(0, 0, 0, 0);
-        brand.addView(saveState);
+        saveState.setSingleLine(true);
+        sub.addView(saveState, new LinearLayout.LayoutParams(-2, -2));
+        statusLabel = hint("");
+        statusLabel.setPadding(dp(12), 0, 0, 0);
+        statusLabel.setSingleLine(true);
+        statusLabel.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        sub.addView(statusLabel, new LinearLayout.LayoutParams(0, -2, 1));
+        brand.addView(sub, new LinearLayout.LayoutParams(-1, -2));
         heading.addView(brand, new LinearLayout.LayoutParams(0, -2, 1));
+        allOffBtn = command("All Off", new Runnable() { public void run() { allOff(); }});
+        allOffBtn.setContentDescription("All Off: both seats and the steering wheel");
+        heading.addView(allOffBtn, sized(110, 0, 8));
         saveBtn = command("Save", new Runnable() { public void run() { saveConfig(); }});
         styleButton(saveBtn, BLUE);
         heading.addView(saveBtn, sized(140, 0, 8));
@@ -133,38 +174,64 @@ public class MainActivity extends Activity {
         mainPage.setOrientation(LinearLayout.HORIZONTAL);
 
         LinearLayout heat = panel();
+        heatOneBtn = control("One level", new Runnable() { public void run() { heatSteps = false; changed(); }});
+        heatStepsBtn = control("Steps", new Runnable() { public void run() { heatSteps = true; changed(); }});
+        heatTestBtn = command("Test now", new Runnable() { public void run() { testHeating(); }});
+        styleButton(heatTestBtn, HEAT);
+        heat.addView(titleRow("Heating", Color.rgb(255, 138, 128), heatOneBtn, heatStepsBtn, heatTestBtn));
+        heatOneBody = column(0);
         thrLabel = new TextView(this);
-        SeekBar cold = heatBar = slider(80, thresholdF, HEAT, "Heating threshold in Fahrenheit", new Slide() {
+        heatBar = slider(80, thresholdF, HEAT, "Heating threshold in Fahrenheit", new Slide() {
             public void moved(int value) { thresholdF = value; changed(); }
         });
-        heat.addView(columnTitle("Heating", Color.rgb(255, 138, 128), cold, thrLabel));
+        heatOneBody.addView(sliderRow(heatBar, thrLabel));
         drvHeatSeg = levels(new Pick() { public void picked(int v) { seatDrv = v; changed(); }});
         applyDrvHeat = command("Apply", new Runnable() { public void run() { applyHeat(true); }});
-        heat.addView(seatRow("Driver", drvHeatSeg, applyDrvHeat));
+        heatOneBody.addView(seatRow("Driver", drvHeatSeg, applyDrvHeat));
         passHeatSeg = levels(new Pick() { public void picked(int v) { seatPass = v; changed(); }});
         applyPassHeat = command("Apply", new Runnable() { public void run() { applyHeat(false); }});
-        heat.addView(seatRow("Passenger", passHeatSeg, applyPassHeat));
+        heatOneBody.addView(seatRow("Passenger", passHeatSeg, applyPassHeat));
         wheelSeg = onOff(new Pick() { public void picked(int v) { wheel = v == 1; changed(); }});
-        heatTestBtn = command("Test heating now", new Runnable() { public void run() { testHeating(); }});
-        styleButton(heatTestBtn, HEAT);
-        heat.addView(seatRow("Wheel", wheelSeg, null, heatTestBtn));
+        heatOneBody.addView(seatRow("Wheel", wheelSeg, null));
+        heat.addView(heatOneBody, new LinearLayout.LayoutParams(-1, -2));
+        heatStepsBody = column(0);
+        heatStepsBody.addView(stepHeadRow(true));
+        heatDrvCells = stepCells(heatDrv, 3);
+        heatStepsBody.addView(cellRow("Driver", heatDrvCells));
+        heatPasCells = stepCells(heatPas, 3);
+        heatStepsBody.addView(cellRow("Passenger", heatPasCells));
+        heatWhlCells = stepCells(heatWhl, 1);
+        heatStepsBody.addView(cellRow("Wheel", heatWhlCells));
+        heat.addView(heatStepsBody, new LinearLayout.LayoutParams(-1, -2));
 
         LinearLayout vent = panel();
+        ventOneBtn = control("One level", new Runnable() { public void run() { ventSteps = false; changed(); }});
+        ventStepsBtn = control("Steps", new Runnable() { public void run() { ventSteps = true; changed(); }});
+        ventTestBtn = command("Test now", new Runnable() { public void run() { testVentilation(); }});
+        styleButton(ventTestBtn, BLUE);
+        vent.addView(titleRow("Ventilation", Color.rgb(138, 176, 255), ventOneBtn, ventStepsBtn, ventTestBtn));
+        ventOneBody = column(0);
         coolLabel = new TextView(this);
-        SeekBar warm = ventBar = slider(120, coolAboveF, BLUE, "Ventilation threshold in Fahrenheit", new Slide() {
+        ventBar = slider(120, coolAboveF, BLUE, "Ventilation threshold in Fahrenheit", new Slide() {
             public void moved(int value) { coolAboveF = value; changed(); }
         });
-        vent.addView(columnTitle("Ventilation", Color.rgb(138, 176, 255), warm, coolLabel));
+        ventOneBody.addView(sliderRow(ventBar, coolLabel));
         drvVentSeg = levels(new Pick() { public void picked(int v) { ventDrv = v; changed(); }});
         applyDrvVent = command("Apply", new Runnable() { public void run() { applyVent(true); }});
-        vent.addView(seatRow("Driver", drvVentSeg, applyDrvVent));
+        ventOneBody.addView(seatRow("Driver", drvVentSeg, applyDrvVent));
         passVentSeg = levels(new Pick() { public void picked(int v) { ventPass = v; changed(); }});
         applyPassVent = command("Apply", new Runnable() { public void run() { applyVent(false); }});
-        vent.addView(seatRow("Passenger", passVentSeg, applyPassVent));
+        ventOneBody.addView(seatRow("Passenger", passVentSeg, applyPassVent));
         coolSeg = onOff(new Pick() { public void picked(int v) { coolEnabled = v == 1; changed(); }});
-        ventTestBtn = command("Test ventilation now", new Runnable() { public void run() { testVentilation(); }});
-        styleButton(ventTestBtn, BLUE);
-        vent.addView(seatRow("Automatic", coolSeg, null, ventTestBtn));
+        ventOneBody.addView(seatRow("Automatic", coolSeg, null));
+        vent.addView(ventOneBody, new LinearLayout.LayoutParams(-1, -2));
+        ventStepsBody = column(0);
+        ventStepsBody.addView(stepHeadRow(false));
+        ventDrvCells = stepCells(ventStepDrv, 3);
+        ventStepsBody.addView(cellRow("Driver", ventDrvCells));
+        ventPasCells = stepCells(ventStepPas, 3);
+        ventStepsBody.addView(cellRow("Passenger", ventPasCells));
+        vent.addView(ventStepsBody, new LinearLayout.LayoutParams(-1, -2));
 
         LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(0, -2, 1);
         hp.setMargins(0, 0, dp(6), 0);
@@ -181,6 +248,8 @@ public class MainActivity extends Activity {
         settingsPage.addView(settingRow("Dashboard temperature unit", "Only used when the car's log does not say °F or °C", unitBtn), new LinearLayout.LayoutParams(-1, dp(52)));
         diagBtn = control("", new Runnable() { public void run() { diag = !diag; changed(); }});
         settingsPage.addView(settingRow("Diagnostic logging", "Record startup and command details", diagBtn), new LinearLayout.LayoutParams(-1, dp(52)));
+        passBtn = control("", new Runnable() { public void run() { passBuckled = !passBuckled; changed(); }});
+        settingsPage.addView(settingRow("Passenger seat on automatic", "Buckled: only with someone seated and belted. No seat heat under a child seat.", passBtn), new LinearLayout.LayoutParams(-1, dp(52)));
         settingsPage.addView(control("Copy diagnostic log to USB", new Runnable() { public void run() { copyLogToUsb(); }}),
                 testParams());
 
@@ -193,19 +262,6 @@ public class MainActivity extends Activity {
         bodyScroll.addView(content, new ScrollView.LayoutParams(-1, -2));
         frame.addView(bodyScroll, new LinearLayout.LayoutParams(-1, 0, 1));
 
-        // Footer: All Off and the status line.
-        frame.addView(gap(8));
-        LinearLayout footer = new LinearLayout(this);
-        footer.setGravity(Gravity.CENTER_VERTICAL);
-        Button allOff = command("All Off · Both seats + steering wheel", new Runnable() { public void run() { allOff(); }});
-        footer.addView(allOff, sized(360, 0, 12));
-        statusLabel = hint("Saved settings run automatically on every start.");
-        statusLabel.setPadding(0, 0, 0, 0);
-        statusLabel.setMaxLines(2);
-        statusLabel.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        footer.addView(statusLabel, new LinearLayout.LayoutParams(0, -2, 1));
-        frame.addView(footer, new LinearLayout.LayoutParams(-1, dp(ROW)));
-
         FrameLayout backdrop = new FrameLayout(this);
         backdrop.setBackgroundColor(Color.rgb(9, 11, 15));
         backdrop.setPadding(dp(12), dp(8), dp(12), dp(8));
@@ -214,6 +270,7 @@ public class MainActivity extends Activity {
         setContentView(backdrop);
         dirty = false;
         refresh();
+        statusLabel.setText(lastStartText());
         if (loadError.length() > 0) statusLabel.setText(loadError);
     }
 
@@ -236,7 +293,9 @@ public class MainActivity extends Activity {
         return b;
     }
     Button command(String text, Runnable action) {
-        Button b = control(text, action); commandButtons.add(b); return b;
+        final Button[] self = new Button[1];
+        self[0] = control(text, new Runnable() { public void run() { tapped = self[0]; action.run(); tapped = null; }});
+        commandButtons.add(self[0]); return self[0];
     }
     LinearLayout.LayoutParams testParams() {
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, dp(ROW));
@@ -259,14 +318,26 @@ public class MainActivity extends Activity {
         p.setBackground(bg);
         return p;
     }
-    // Title, slider and threshold share one row (3.1.1: frees room on the car's shorter screen).
-    LinearLayout columnTitle(String name, int color, SeekBar slider, TextView value) {
+    // 3.2.0: title, One level / Steps switch, and Test now share the top row of each side.
+    LinearLayout titleRow(String name, int color, Button one, Button steps, Button test) {
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
         TextView t = new TextView(this);
         t.setText(name); t.setTextColor(color); t.setTextSize(19);
         t.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         row.addView(t, new LinearLayout.LayoutParams(dp(124), -2));
+        row.addView(one, sized(100, 0, 4));
+        row.addView(steps, sized(84, 0, 0));
+        row.addView(new View(this), new LinearLayout.LayoutParams(0, dp(ROW), 1));
+        row.addView(test, sized(112, 8, 0));
+        LinearLayout wrap = column(0);
+        wrap.addView(row, new LinearLayout.LayoutParams(-1, dp(ROW)));
+        return wrap;
+    }
+    // One level: slider and threshold under the title (the 3.1.3 slider, unchanged).
+    LinearLayout sliderRow(SeekBar slider, TextView value) {
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
         row.addView(slider, new LinearLayout.LayoutParams(0, dp(SLIDER), 1));
         value.setTextColor(TEXT); value.setTextSize(16);
         value.setPadding(dp(8), 0, 0, 0);
@@ -295,8 +366,7 @@ public class MainActivity extends Activity {
     }
     Button[] levels(Pick pick) { return segments(SEAT, pick); }
     Button[] onOff(Pick pick) { return segments(new String[] {"Off", "On"}, pick); }
-    LinearLayout seatRow(String label, Button[] choices, Button apply) { return seatRow(label, choices, apply, null); }
-    LinearLayout seatRow(String label, Button[] choices, Button apply, Button extra) {
+    LinearLayout seatRow(String label, Button[] choices, Button apply) {
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(0, dp(6), 0, 0);
@@ -309,14 +379,8 @@ public class MainActivity extends Activity {
             choices[i].setPadding(dp(4), 0, dp(4), 0);
             row.addView(choices[i], p);
         }
-        if (choices.length == 2) {        // keep On/Off the same width as two level buttons
-            if (extra != null) {          // 3.1.1: Test sits beside On/Off instead of its own row
-                LinearLayout.LayoutParams ep = new LinearLayout.LayoutParams(0, dp(ROW), 2);
-                ep.setMargins(dp(3), 0, dp(3), 0);
-                extra.setPadding(dp(4), 0, dp(4), 0);
-                row.addView(extra, ep);
-            } else row.addView(new View(this), new LinearLayout.LayoutParams(0, dp(ROW), 2));
-        }
+        if (choices.length == 2)          // keep On/Off the same width as two level buttons
+            row.addView(new View(this), new LinearLayout.LayoutParams(0, dp(ROW), 2));
         LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(dp(84), dp(ROW));
         ap.setMargins(dp(5), 0, 0, 0);
         if (apply != null) { apply.setPadding(dp(4), 0, dp(4), 0); row.addView(apply, ap); }
@@ -325,6 +389,160 @@ public class MainActivity extends Activity {
         wrap.addView(row, new LinearLayout.LayoutParams(-1, dp(ROW + 6)));
         return wrap;
     }
+
+    // ---- 3.2.0 step grid -------------------------------------------------
+    // Each cell is a button that steps through Off, Low, Med, High (wheel: Off, On).
+    Button[] stepCells(final int[] values, final int max) {
+        Button[] cells = new Button[3];
+        for (int i = 0; i < 3; i++) {
+            final int k = i;
+            cells[i] = control("", new Runnable() { public void run() { values[k] = (values[k] + 1) % (max + 1); changed(); }});
+        }
+        return cells;
+    }
+    LinearLayout cellRow(String label, Button[] cells) {
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(0, dp(6), 0, 0);
+        TextView name = new TextView(this);
+        name.setText(label); name.setTextColor(TEXT); name.setTextSize(16);
+        row.addView(name, new LinearLayout.LayoutParams(dp(96), -2));
+        for (int i = 0; i < cells.length; i++) {
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(ROW), 1);
+            p.setMargins(i == 0 ? 0 : dp(3), 0, i == cells.length - 1 ? 0 : dp(3), 0);
+            cells[i].setPadding(dp(4), 0, dp(4), 0);
+            row.addView(cells[i], p);
+        }
+        LinearLayout wrap = column(0);
+        wrap.addView(row, new LinearLayout.LayoutParams(-1, dp(ROW + 6)));
+        return wrap;
+    }
+    // Step names and temperatures, each with - and + to move that step's temperature.
+    LinearLayout stepHeadRow(final boolean heat) {
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(0, dp(6), 0, 0);
+        TextView label = hint("Outside\n" + (heat ? "below" : "above"));
+        label.setPadding(0, 0, 0, 0);
+        row.addView(label, new LinearLayout.LayoutParams(dp(96), -2));
+        for (int i = 0; i < 3; i++) {
+            final int k = i;
+            LinearLayout cell = new LinearLayout(this);
+            cell.setGravity(Gravity.CENTER_VERTICAL);
+            Button minus = control("−", new Runnable() { public void run() { moveStep(heat, k, -1); }});
+            Button plus = control("+", new Runnable() { public void run() { moveStep(heat, k, 1); }});
+            flat(minus); flat(plus);
+            LinearLayout middle = column(0);
+            middle.setGravity(Gravity.CENTER);
+            TextView name = new TextView(this);
+            name.setTextSize(11); name.setGravity(Gravity.CENTER);
+            name.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+            name.setMaxLines(1);   // not setSingleLine: centred single-line text scrolls sideways
+            TextView temp = new TextView(this);
+            temp.setTextSize(18); temp.setTextColor(Color.WHITE); temp.setGravity(Gravity.CENTER);
+            temp.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+            temp.setMaxLines(1);
+            name.setIncludeFontPadding(false); temp.setIncludeFontPadding(false);
+            name.setPadding(0, 0, 0, 0); temp.setPadding(0, 0, 0, 0);
+            middle.addView(name, new LinearLayout.LayoutParams(-1, dp(16)));
+            middle.addView(temp, new LinearLayout.LayoutParams(-1, dp(24)));
+            cell.addView(minus, new LinearLayout.LayoutParams(dp(44), dp(HEAD)));
+            cell.addView(middle, new LinearLayout.LayoutParams(0, dp(HEAD), 1));
+            cell.addView(plus, new LinearLayout.LayoutParams(dp(44), dp(HEAD)));
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(HEAD), 1);
+            p.setMargins(i == 0 ? 0 : dp(3), 0, i == 2 ? 0 : dp(3), 0);
+            row.addView(cell, p);
+            if (heat) { heatHeads[i] = cell; heatHeadName[i] = name; heatHeadTemp[i] = temp; heatMinus[i] = minus; heatPlus[i] = plus; }
+            else { ventHeads[i] = cell; ventHeadName[i] = name; ventHeadTemp[i] = temp; ventMinus[i] = minus; ventPlus[i] = plus; }
+        }
+        LinearLayout wrap = column(0);
+        wrap.addView(row, new LinearLayout.LayoutParams(-1, dp(HEAD + 6)));
+        return wrap;
+    }
+    // Heating steps stay colder from left to right, ventilation steps hotter, at least 1 °F apart.
+    void moveStep(boolean heat, int i, int delta) {
+        int[] t = heat ? heatT : ventT;
+        int lo, hi;
+        if (heat) { lo = i < 2 ? t[i + 1] + 1 : 0; hi = i > 0 ? t[i - 1] - 1 : 80; }
+        else { lo = i > 0 ? t[i - 1] + 1 : 0; hi = i < 2 ? t[i + 1] - 1 : 120; }
+        int v = clamp(t[i] + delta, lo, hi);
+        if (v != t[i]) { t[i] = v; changed(); }
+    }
+    // Which step the last start's temperature falls in, with the settings on screen;
+    // the same rule as the background service (heating first). -1: none.
+    boolean heatWouldRun(int f) { return heatSteps ? f < heatT[0] : f < thresholdF; }
+    int heatStepFor(int f) {
+        int s = -1;
+        if (f != NO_TEMP && heatSteps) for (int i = 0; i < 3; i++) if (f < heatT[i]) s = i;
+        return s;
+    }
+    int ventStepFor(int f) {
+        int s = -1;
+        if (f != NO_TEMP && ventSteps && !heatWouldRun(f)) for (int i = 0; i < 3; i++) if (f > ventT[i]) s = i;
+        return s;
+    }
+    String lastStartText() {
+        if (lastTempF == NO_TEMP) return "Saved settings run automatically on every start.";
+        String what;
+        int h = heatStepFor(lastTempF), v = ventStepFor(lastTempF);
+        if (h >= 0) what = HEAT_STEP[h] + " heating step";
+        else if (!heatSteps && lastTempF < thresholdF) what = "heating";
+        else if (v >= 0) what = VENT_STEP[v] + " ventilation step";
+        else if (!ventSteps && coolEnabled && lastTempF > coolAboveF) what = "ventilation";
+        else what = "no seat change";
+        return "Last start " + lastTempF + " °F → " + what;
+    }
+    void flat(Button b) {
+        android.graphics.drawable.StateListDrawable states = new android.graphics.drawable.StateListDrawable();
+        android.graphics.drawable.GradientDrawable pressed = new android.graphics.drawable.GradientDrawable();
+        pressed.setColor(Color.rgb(70, 75, 86)); pressed.setCornerRadius(dp(10));
+        states.addState(new int[] {android.R.attr.state_pressed}, pressed);
+        states.addState(new int[] {}, new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+        b.setBackground(states);
+        b.setTextSize(22); b.setTextColor(Color.WHITE);
+        b.setPadding(0, 0, 0, 0);
+        b.setMinimumWidth(0); b.setMinWidth(0);
+    }
+    void showCell(Button b, int v, int max, boolean heat, boolean now, String what) {
+        String text = max == 1 ? (v == 1 ? "On" : "Off") : SEAT[v];
+        int fill = v == 0 ? GRAPHITE : max == 1 ? HEAT : heat ? HEAT_LEVEL[v] : VENT_LEVEL[v];
+        int edge = now ? NOW : v == 0 ? Color.rgb(114, 122, 138) : heat ? Color.rgb(228, 107, 104) : Color.rgb(97, 148, 247);
+        android.graphics.drawable.StateListDrawable states = new android.graphics.drawable.StateListDrawable();
+        int pressed = Color.rgb(Math.min(255, Color.red(fill) + 24), Math.min(255, Color.green(fill) + 24), Math.min(255, Color.blue(fill) + 24));
+        states.addState(new int[] {android.R.attr.state_pressed}, buttonFace(pressed, edge, now ? 2 : 1));
+        states.addState(new int[] {}, buttonFace(fill, edge, now ? 2 : 1));
+        b.setBackground(states);
+        b.setText(text);
+        b.setTextSize(16);
+        b.setAllCaps(false);
+        b.setTypeface(v > 0 ? android.graphics.Typeface.DEFAULT_BOLD : android.graphics.Typeface.DEFAULT);
+        b.setTextColor(v > 0 ? Color.WHITE : Color.rgb(191, 197, 208));
+        b.setContentDescription(what + ": " + text + (now ? ", the step the last start used" : "") + ". Tap to change.");
+    }
+    void showHead(LinearLayout cell, TextView name, TextView temp, Button minus, Button plus,
+                  String step, int f, boolean now, boolean heat) {
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+        bg.setColor(GRAPHITE); bg.setCornerRadius(dp(12));
+        bg.setStroke(dp(now ? 2 : 1), now ? NOW : Color.rgb(88, 93, 104));
+        cell.setBackground(bg);
+        name.setText(step.toUpperCase() + (now ? " · NOW" : ""));
+        name.setTextColor(now ? NOW : Color.rgb(191, 197, 208));
+        temp.setText(f + "°F");
+        String side = heat ? "Heating " : "Ventilation ";
+        minus.setContentDescription(side + step + " step temperature " + f + " °F: lower");
+        plus.setContentDescription(side + step + " step temperature " + f + " °F: raise");
+    }
+    void showMode(Button one, Button steps, boolean useSteps, String side) {
+        styleButton(one, useSteps ? GRAPHITE : OFF_SEL);
+        styleButton(steps, useSteps ? OFF_SEL : GRAPHITE);
+        one.setTypeface(useSteps ? android.graphics.Typeface.DEFAULT : android.graphics.Typeface.DEFAULT_BOLD);
+        steps.setTypeface(useSteps ? android.graphics.Typeface.DEFAULT_BOLD : android.graphics.Typeface.DEFAULT);
+        one.setPadding(dp(4), 0, dp(4), 0); steps.setPadding(dp(4), 0, dp(4), 0);
+        one.setSelected(!useSteps); steps.setSelected(useSteps);
+        one.setContentDescription(side + ": One level" + (useSteps ? "" : ", selected"));
+        steps.setContentDescription(side + ": Temperature steps" + (useSteps ? ", selected" : ""));
+    }
+
     LinearLayout settingRow(String name, String description, Button option) {
         LinearLayout row = new LinearLayout(this); row.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout labels = column(0); labels.setPadding(0, 0, dp(12), 0);
@@ -363,12 +581,33 @@ public class MainActivity extends Activity {
         showChoice(coolSeg, coolEnabled ? 1 : 0, BLUE, "Automatic ventilation");
         toggleButton(enBtn, "Automatic on every start", enabled, BLUE);
         toggleButton(diagBtn, "Diagnostic logging", diag, BLUE);
+        passBtn.setText(passBuckled ? "Buckled" : "Always");
+        passBtn.setContentDescription("Passenger seat on automatic: " + (passBuckled ? "When buckled in" : "Always"));
+        styleButton(passBtn, passBuckled ? BLUE : GRAPHITE);
         unitBtn.setText(uiTempIsC ? "°C" : "°F");
         unitBtn.setContentDescription("Dashboard temperature unit: " + (uiTempIsC ? "°C" : "°F"));
         applyDrvHeat.setContentDescription(seatDrv == 0 ? "Turn driver seat Off" : "Apply driver heating");
         applyPassHeat.setContentDescription(seatPass == 0 ? "Turn passenger seat Off" : "Apply passenger heating");
         applyDrvVent.setContentDescription(ventDrv == 0 ? "Turn driver seat Off" : "Apply driver ventilation");
         applyPassVent.setContentDescription(ventPass == 0 ? "Turn passenger seat Off" : "Apply passenger ventilation");
+        // 3.2.0: One level or Steps on each side, and the step grid.
+        showMode(heatOneBtn, heatStepsBtn, heatSteps, "Heating");
+        showMode(ventOneBtn, ventStepsBtn, ventSteps, "Ventilation");
+        heatOneBody.setVisibility(heatSteps ? View.GONE : View.VISIBLE);
+        heatStepsBody.setVisibility(heatSteps ? View.VISIBLE : View.GONE);
+        ventOneBody.setVisibility(ventSteps ? View.GONE : View.VISIBLE);
+        ventStepsBody.setVisibility(ventSteps ? View.VISIBLE : View.GONE);
+        int hs = heatStepFor(lastTempF), vs = ventStepFor(lastTempF);
+        for (int i = 0; i < 3; i++) {
+            boolean hn = i == hs, vn = i == vs;
+            showHead(heatHeads[i], heatHeadName[i], heatHeadTemp[i], heatMinus[i], heatPlus[i], HEAT_STEP[i], heatT[i], hn, true);
+            showCell(heatDrvCells[i], heatDrv[i], 3, true, hn, "Heating " + HEAT_STEP[i] + " step, driver");
+            showCell(heatPasCells[i], heatPas[i], 3, true, hn, "Heating " + HEAT_STEP[i] + " step, passenger");
+            showCell(heatWhlCells[i], heatWhl[i], 1, true, hn, "Heating " + HEAT_STEP[i] + " step, steering wheel");
+            showHead(ventHeads[i], ventHeadName[i], ventHeadTemp[i], ventMinus[i], ventPlus[i], VENT_STEP[i], ventT[i], vn, false);
+            showCell(ventDrvCells[i], ventStepDrv[i], 3, false, vn, "Ventilation " + VENT_STEP[i] + " step, driver");
+            showCell(ventPasCells[i], ventStepPas[i], 3, false, vn, "Ventilation " + VENT_STEP[i] + " step, passenger");
+        }
         saveState.setText(loadError.length() > 0 ? "Settings not loaded" : dirty ? "Unsaved changes" : "All changes saved");
         saveState.setTextColor(dirty ? Color.rgb(255, 204, 128) : Color.rgb(191, 197, 208));
         updateThr();
@@ -406,6 +645,12 @@ public class MainActivity extends Activity {
             int equal = line.indexOf('=');
             if (equal > 0) values.put(line.substring(0, equal), line.substring(equal + 1).trim());
         }
+        applyValues(values);
+    }
+
+    // Settings from the helper's "read". Values a 3.1.3 install never wrote stay at the
+    // starting values above, so switching a side to Steps starts from a sensible grid.
+    void applyValues(java.util.Map<String, String> values) {
         coolEnabled = storedInt(values, "cool_enabled", 0) == 1;
         coolAboveF = clamp(storedInt(values, "cool_above_f", 75), 0, 120);
         ventDrv = clamp(storedInt(values, "vent_drv", 0), 0, 3);
@@ -417,6 +662,23 @@ public class MainActivity extends Activity {
         seatPass = clamp(storedInt(values, "seat_pass", 0), 0, 3);
         uiTempIsC = storedInt(values, "ui_temp_is_c", 0) == 1;
         diag = storedInt(values, "diag", 0) == 1;
+        heatSteps = storedInt(values, "heat_mode", 0) == 1;
+        ventSteps = storedInt(values, "vent_mode", 0) == 1;
+        int[] ht = new int[3], vt = new int[3];
+        for (int i = 0; i < 3; i++) {
+            ht[i] = clamp(storedInt(values, "heat_t" + (i + 1), heatT[i]), 0, 80);
+            vt[i] = clamp(storedInt(values, "vent_t" + (i + 1), ventT[i]), 0, 120);
+            heatDrv[i] = clamp(storedInt(values, "heat_drv" + (i + 1), heatDrv[i]), 0, 3);
+            heatPas[i] = clamp(storedInt(values, "heat_pas" + (i + 1), heatPas[i]), 0, 3);
+            heatWhl[i] = clamp(storedInt(values, "heat_whl" + (i + 1), heatWhl[i]), 0, 1);
+            ventStepDrv[i] = clamp(storedInt(values, "vent_drv" + (i + 1), ventStepDrv[i]), 0, 3);
+            ventStepPas[i] = clamp(storedInt(values, "vent_pas" + (i + 1), ventStepPas[i]), 0, 3);
+        }
+        // Only take stored temperatures that are in order; otherwise keep the starting ones.
+        if (ht[0] > ht[1] && ht[1] > ht[2]) System.arraycopy(ht, 0, heatT, 0, 3);
+        if (vt[0] < vt[1] && vt[1] < vt[2]) System.arraycopy(vt, 0, ventT, 0, 3);
+        passBuckled = storedInt(values, "pass_mode", 1) == 1;
+        lastTempF = storedInt(values, "last_temp_f", NO_TEMP);
     }
 
     void saveConfig() {
@@ -424,22 +686,42 @@ public class MainActivity extends Activity {
             toast("Settings were not loaded. Reopen the app before saving.");
             return;
         }
-        if (coolEnabled && coolAboveF <= thresholdF) {
-            toast("Ventilation threshold must be higher than heating threshold");
+        int heatStart = heatSteps ? heatT[0] : thresholdF;
+        boolean ventOn = ventSteps || coolEnabled;
+        int ventStart = ventSteps ? ventT[0] : coolAboveF;
+        if (ventOn && ventStart <= heatStart) {
+            toast("Ventilation must start above where heating starts (" + heatStart + " °F)");
             return;
         }
-        executeSeatAction("Settings save", SeatCommands.save(enabled, thresholdF, wheel, seatDrv, seatPass,
-                uiTempIsC, coolEnabled, coolAboveF, ventDrv, ventPass, diag));
+        String request;
+        try {
+            request = SeatCommands.save(enabled, thresholdF, wheel, seatDrv, seatPass,
+                    uiTempIsC, coolEnabled, coolAboveF, ventDrv, ventPass, diag,
+                    heatSteps, heatT, heatDrv, heatPas, heatWhl, ventSteps, ventT, ventStepDrv, ventStepPas, passBuckled);
+        } catch (IllegalArgumentException e) {
+            toast("Not saved: " + e.getMessage());
+            statusLabel.setText("Not saved: " + e.getMessage());
+            return;
+        }
+        executeSeatAction("Settings save", request);
     }
 
     // UI level 1/2/3 (Low/Med/High) -> seat enum 6/7/8 ; else 2 (off)
 
+    // 3.2.0: in Steps, Test now sends the step the last start used, or the coldest
+    // (hottest) step when there is none, so every seat that can come on is tried.
     void testHeating() {
-        executeSeatAction("Heating test", SeatCommands.heating(wheel, seatDrv, seatPass));
+        if (heatSteps) {
+            int s = heatStepFor(lastTempF); if (s < 0) s = 2;
+            executeSeatAction("Heating test (" + HEAT_STEP[s] + " step)", SeatCommands.heating(heatWhl[s] == 1, heatDrv[s], heatPas[s]));
+        } else executeSeatAction("Heating test", SeatCommands.heating(wheel, seatDrv, seatPass));
     }
 
     void testVentilation() {
-        executeSeatAction("Ventilation test", SeatCommands.ventilation(ventDrv, ventPass));
+        if (ventSteps) {
+            int s = ventStepFor(lastTempF); if (s < 0) s = 2;
+            executeSeatAction("Ventilation test (" + VENT_STEP[s] + " step)", SeatCommands.ventilation(ventStepDrv[s], ventStepPas[s]));
+        } else executeSeatAction("Ventilation test", SeatCommands.ventilation(ventDrv, ventPass));
     }
 
     void applyHeat(boolean driver) {
@@ -466,7 +748,10 @@ public class MainActivity extends Activity {
             return;
         }
         final String script = SeatCommands.shortRequest(commands);
-        for (Button button : commandButtons) button.setEnabled(false);
+        // 3.3.3: only the tapped button shows it is working; commandBusy still blocks a second send.
+        final Button working = tapped;
+        final CharSequence label = working == null ? null : working.getText();
+        if (working != null) working.setText("Sending…");
         statusLabel.setText(name + " in progress...");
         new Thread(new Runnable() {
             public void run() {
@@ -477,7 +762,7 @@ public class MainActivity extends Activity {
                 commandBusy.set(false);
                 runOnUiThread(new Runnable() {
                     public void run() {
-                        for (Button button : commandButtons) button.setEnabled(true);
+                        if (working != null) working.setText(label);
                         if (result.startsWith("ERR") || !result.contains("COMMANDS_ACCEPTED")) {
                             statusLabel.setText(name + " was not confirmed. " + result
                                     + " Some commands may already have applied; check the factory controls.");
@@ -489,7 +774,7 @@ public class MainActivity extends Activity {
                                 statusLabel.setText("Settings saved. They run automatically on every start.");
                                 toast("Settings saved");
                             } else {
-                                statusLabel.setText(name + " sent. Check the factory indicators and seat response.");
+                                statusLabel.setText(name + " sent. Check the seat page and the seats.");
                                 toast("Command sent");
                             }
                         }
@@ -569,27 +854,10 @@ public class MainActivity extends Activity {
     int clamp(int v, int lo, int hi) { return v < lo ? lo : (v > hi ? hi : v); }
     void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_SHORT).show(); }
 
-    TextView title(String s) {
-        TextView t = new TextView(this);
-        t.setText(s); t.setTextColor(Color.WHITE); t.setTextSize(26);
-        t.setPadding(0, 0, 0, dp(8)); return t;
-    }
-    TextView section(String s) {
-        TextView t = new TextView(this);
-        t.setText(s); t.setTextColor(Color.rgb(100, 153, 255)); t.setTextSize(16);
-        t.setPadding(0, dp(8), 0, dp(4)); return t;
-    }
     TextView hint(String s) {
         TextView t = new TextView(this);
         t.setText(s); t.setTextColor(Color.rgb(191, 197, 208)); t.setTextSize(13);
         t.setPadding(0, 0, 0, dp(12)); return t;
-    }
-    LinearLayout page() {
-        LinearLayout panel = new LinearLayout(this);
-        panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setPadding(dp(16), dp(8), dp(16), dp(8));
-        panel.setBackgroundColor(Color.TRANSPARENT);
-        return panel;
     }
     void styleButton(Button button, int color) {
         android.graphics.drawable.StateListDrawable states = new android.graphics.drawable.StateListDrawable();
@@ -606,12 +874,13 @@ public class MainActivity extends Activity {
         button.setMinimumHeight(dp(48));
         button.setPadding(dp(12), dp(8), dp(12), dp(8));
     }
-    android.graphics.drawable.GradientDrawable buttonFace(int color, int border) {
+    android.graphics.drawable.GradientDrawable buttonFace(int color, int border) { return buttonFace(color, border, 1); }
+    android.graphics.drawable.GradientDrawable buttonFace(int color, int border, int strokeDp) {
         int top = Color.rgb(Math.min(255, Color.red(color) + 14), Math.min(255, Color.green(color) + 14), Math.min(255, Color.blue(color) + 14));
         android.graphics.drawable.GradientDrawable face = new android.graphics.drawable.GradientDrawable(
                 android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, new int[] {top, color});
         face.setCornerRadius(dp(12));
-        face.setStroke(dp(1), border);
+        face.setStroke(dp(strokeDp), border);
         return face;
     }
     // 3.1.2: the slider draws its own line and handle. The car's built-in slider look

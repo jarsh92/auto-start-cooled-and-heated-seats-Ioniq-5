@@ -1,4 +1,8 @@
-# Auto Seat 3.1.3 — test results
+# Auto Seat test results
+
+Latest: **3.3.4**, summarised in [../TEST-REPORT.md](../TEST-REPORT.md). The scripts in `pc-tests/` are the 3.3.4 ones. Everything below is the 3.1.3 record.
+
+## 3.1.3
 
 Car: Josh's 2023 IONIQ 5 Limited AWD (US), firmware `NEEV23.USA.0000.V016.010.260903`, NEMESIS 1.16.7. Written with Claude.
 

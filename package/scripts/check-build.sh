@@ -25,8 +25,33 @@ for s in com.hkmc.micom.usm com.hkmc.vr; do
 done
 # The immutable APK needs a compatibility helper at this path.
 # Refuse an unregistered legacy tree rather than overwrite it.
+# 3.2.0: Auto Seat's own helper (marked autoseat.heat-bridge-v1, holding only
+# scripts/seat-action.sh) is accepted, so a reinstall after an interrupted update,
+# such as NEMESIS 1.17.4 putting the old version back after a power loss, still works.
 LEGACY=/data/nemesis/apps/coldstart.heat
+own_bridge() {
+    [ -d "$LEGACY" ] && [ ! -L "$LEGACY" ] || return 1
+    [ ! -L "$LEGACY/autoseat.heat.bridge" ] || return 1
+    [ "$(cat "$LEGACY/autoseat.heat.bridge" 2>/dev/null)" = autoseat.heat-bridge-v1 ] || return 1
+    [ ! -e "$LEGACY/NEMESIS.data" ] && [ ! -L "$LEGACY/NEMESIS.data" ] || return 1
+    for entry in "$LEGACY"/* "$LEGACY"/.[!.]* "$LEGACY"/..?*; do
+        [ -e "$entry" ] || [ -L "$entry" ] || continue
+        case "$entry" in "$LEGACY/scripts"|"$LEGACY/autoseat.heat.bridge") ;; *) return 1;; esac
+    done
+    if [ -e "$LEGACY/scripts" ] || [ -L "$LEGACY/scripts" ]; then
+        [ -d "$LEGACY/scripts" ] && [ ! -L "$LEGACY/scripts" ] || return 1
+        for entry in "$LEGACY/scripts"/* "$LEGACY/scripts"/.[!.]* "$LEGACY/scripts"/..?*; do
+            [ -e "$entry" ] || [ -L "$entry" ] || continue
+            [ "$entry" = "$LEGACY/scripts/seat-action.sh" ] && [ -f "$entry" ] && [ ! -L "$entry" ] || return 1
+        done
+    fi
+    return 0
+}
 if [ -e "$LEGACY" ] || [ -L "$LEGACY" ]; then
+    if own_bridge; then
+        echo "Auto Seat's own app helper is already present; it will be refreshed."
+        exit 0
+    fi
     echo "Old Auto Seat package or helper directory still exists. Uninstall it through NEMESIS first; do not delete it manually."
     exit 1
 fi

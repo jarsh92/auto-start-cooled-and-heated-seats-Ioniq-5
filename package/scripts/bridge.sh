@@ -3,6 +3,8 @@
 LEGACY=/data/nemesis/apps/coldstart.heat
 CURRENT=/data/nemesis/apps/autoseat.heat
 bridge_install() {
+    # 3.2.0: Auto Seat's own leftover helper is removed first and made again.
+    if [ -e "$LEGACY" ] || [ -L "$LEGACY" ]; then bridge_remove || return 1; fi
     [ ! -e "$LEGACY" ] && [ ! -L "$LEGACY" ] || return 1
     mkdir "$LEGACY" || return 1
     # Mark ownership before payload copying, so an interrupted copy is recoverable.

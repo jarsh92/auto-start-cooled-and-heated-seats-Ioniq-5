@@ -1,3 +1,18 @@
+# Auto Seat 3.3.4 (`autoseat.heat`)
+
+**NEMESIS package — NEMESIS only.** Not an HMG-API mod. Written with Claude (Anthropic) under Josh Waldmire's direction. No independent human code review.
+
+## New since 3.1.3
+- **Temperature steps:** three levels for colder or hotter days, per side.
+- **Passenger detection:** the passenger seat comes on only when someone is seated and buckled.
+- **Fixes:** an old boot clock date no longer stops starts; your passenger button choice is kept; nothing is sent after the car is turned off; a leftover command lock is cleared; a quick hand change to passenger heat is respected.
+
+Settings are kept when you update. Do not use seat heat under a child seat. What is and is not verified: see README.
+
+**Downloads** (in [`downloads/3.3.4`](downloads/3.3.4)): USB installer, NEMESIS package, checksums.
+
+---
+
 # Auto Seat 3.1.3 (`autoseat.heat`)
 
 **NEMESIS package — NEMESIS only.** Installs and runs through NEMESIS (Package Store or USB). Not an HMG-API mod: it doesn't use, need or install HMG-API.

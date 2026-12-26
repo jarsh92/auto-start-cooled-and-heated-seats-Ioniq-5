@@ -1,91 +1,77 @@
-# Auto Seat 3.1 - PC test report (2026-11-30)
+# 3.3.4 test report (2026-12-25, written with Claude)
+
+PC results below. Car check the same night: install PASS, start heat and passenger detection worked; the passenger-Off-then-driver-button fix was not exercised on the car.
+
+- Service 73/73, app helper 33/33, install 36/36 (NEMESIS 1.17.3), 38/38 (1.17.4), 38/38 (1.18.0). Screen tests not rerun (screens unchanged).
+- The tests for the four fixes (28-31) each failed on 3.3.3 and pass on 3.3.4.
+- Independent review by a Claude Opus agent: no release blocker. Its vent readback and newer-start findings are fixed. No human code review.
+- Still open (minor): a busy command lock skips that start; a service restart mid-drive does not resume passenger watching; a hand change in the instant before the automatic command can be overwritten; a command lock left by a killed app helper stays until service restart or reboot.
+
+---
+
+# 3.3.3 (2026-12-22, written with Claude)
+
+Fix: old boot clock date (10-31 / 11-01 2000, 01-01 2015). The service goes by log order, not log dates.
+
+Verified on the PC: service tests 68/68 (new test 27 fails on 3.3.2, passes on 3.3.3); action tests 25/25; install tests 36/36 (NEMESIS 1.17.3) and 38/38 (1.17.4). Test 23 had invalid time stamps that hid its last samples; corrected.
+
+Also adds the Package Manager icon (favicon=icon.png).
+
+Not verified: on the car. Known limit: a hand change to the passenger seat within about 5 s of automatic heat may not be noticed.
+
+# Auto Seat 3.3.2 — PC test report (2026-12-22)
+
+Fixes after an Opus review of 3.3.1: old ignition lines are skipped by position after a service start (both failures reproduced on the PC before the fix); the check stick copies the decision log during the recording; test steps include a car off/on.
+
+* Service 64/64, app helper and install results in the project status note. App screen code unchanged apart from the version number; screen tests not rerun.
+* NOT verified on the car.
+
+Still open from the review: passenger Off can be undone by a driver button within about 4 s; seat commands can still be sent if the car is turned off while waiting for a temperature; a stale command lock after a service kill; a 2000-dated boot clock breaks starts January to October.
+
+Earlier reports:
+
+# Auto Seat 3.3.1 — PC test report (2026-12-22)
+
+Fix for 3.3.0: on the car the passenger seat never turned on, because the car's `rm` stops at the first missing file and the old "car off" marker survived each start. The PC stand-in `rm` now behaves the same way; the new test failed before the fix and passes after it.
+
+* Service 62/62, app helper 25/25, install 35/35 (NEMESIS 1.17.3) and 37/37 (1.17.4).
+* App screen code is unchanged apart from the version number; screen tests were not rerun.
+* NOT yet verified on the car.
+
+Earlier report (3.3.0):
+
+# Auto Seat 3.3.0 — PC test report (2026-12-21)
 
 Written with Claude.
 
-## Build
+## What changed from 3.2.0
+* Passenger detection: with "Passenger seat on automatic: Buckled" (the default) the passenger
+  seat is commanded only while the car reports someone seated (OccupancyPa 1) and buckled
+  (SeatBeltPs 0). Watched for the whole drive; off after about 30 s empty; a change made by
+  hand or with a passenger button in the app ends it for that drive. "Always" = 3.2.0.
+* Only the tapped button shows "Sending…"; the others are no longer greyed out.
+* Recording stick ends when the car is turned off (30-minute safety limit).
 
-* Compiled from the repo source with Android build-tools 30.0.3 (`dx`, min SDK 19).
-  Before changing anything, the unchanged source was compiled and compared with the
-  installed 2.0 app: same classes and methods, DEX 035.
-* 3.1 app: versionName 3.1, versionCode 14, DEX 035, signed v1 + v2 with a new
-  2048-bit RSA / SHA256withRSA key (same algorithm and size as the original).
-* Below the screen code, MainActivity is identical to 2.0 except: a successful Save
-  now marks the screen "All changes saved", and `gap()` takes a size. SeatCommands is unchanged.
+## Results (PC only)
+| Test | Result |
+| --- | --- |
+| Background service (run-tests.sh, includes passenger cases) | 60 of 60 |
+| App helper (run-action-tests.sh) | 25 of 25 |
+| App screen, Android 4.4 (tests/ui) | 14 of 14 |
+| Install / update, NEMESIS 1.17.4 | 37 of 37 |
+| Install / update, NEMESIS 1.17.3 | 35 of 35 |
+| Recording stops at ignition off (stand-in) | pass |
 
-## Layout on Android 4.4 (Robolectric, `tests/ui`): 4 of 4 pass
+## NOT verified
+* Passenger detection on the car. The signals were recorded on the car with 3.2.0; 3.3.0's
+  handling of them has only run on the PC.
+* How soon after a start the signals are right. A bag on the seat. Vent-level readback.
+* The "Sending…" label has no automated test.
+* Passenger watching does not resume if the background service restarts mid-drive.
 
-Every visible control inside the window, at least 44 dp tall, and no scrolling needed:
-
-| Window (dp) | Main: content / room | Settings: content / room |
-| --- | --- | --- |
-| 1920×720 (standard density) | 327 / 568 | 256 / 568 |
-| 1920×640 (with a status bar) | 327 / 488 | 256 / 488 |
-| 1280×620 | 327 / 468 | 256 / 468 |
-| 1280×480 (if the unit is high density) | 327 / 328 | 256 / 328 |
-
-Behaviour in the same tests: picking a level sends nothing and shows "Unsaved changes";
-Apply sends one seat (`driver_heat`, `passenger_heat`, `driver`, `passenger`); Test heating
-/ ventilation, All Off and Save send exactly the 2.0 helper commands; Settings opens and
-Done returns to the main screen.
-
-## Install with NEMESIS's own code: 27 of 27 pass (`pc-tests/run-install-tests.sh`)
-
-* Fresh install; run twice; update from 2.0; refusals; uninstall.
-* **3.0.1 → 3.1 with the app signed by a different key** (the fake Android installer
-  refuses a different signer like the head unit): PASS, NEMESIS removes the old app first,
-  the 3.1 app is installed, Josh's settings kept (62°F / driver high / vent above 67°F),
-  one log reader, and the service still skips -40.
-
-## Not verified (needs the car)
-
-* How the screen looks and feels on the real head unit (density, fonts, touch).
-* Android 4.4 accepting the new signature (v1, SHA256withRSA, same as the original).
-* The screenshots were drawn with newer Android, because 4.4 cannot draw off-screen here;
-  the layout code and sizes are the same.
-
-## 3.1.1 (Nov 30, 2026): layout fixed for the car screen
-Written with Claude. Found on the car from Josh's photo of 3.1: the Test buttons and the
-slider's round handle were cut off. The car's window is about 1280 x 407 dp once its own
-top bar is taken out; 3.1 was only tested down to 1280 x 480.
-- Slider now shares the title row ("Heating ---o--- Below 62 °F") and is 48 dp tall
-  with no top/bottom padding, so the whole handle shows.
-- Test buttons moved beside Wheel On/Off and Automatic On/Off (no row of their own).
-- Slightly tighter row spacing; Settings rows 52 dp.
-- PC tests: new checks at 1280 x 407 (measured car size) and 1280 x 390 (margin): main page
-  234 dp of 255 available, settings 234 of 255; slider handle 32 dp fits in 48 dp.
-  Install tests 27/27. Same signing key as 3.1, so this is a normal in-place update.
-- Not verified until it is on the car: the real look of the new top row.
-
-## 3.1.2 (Dec 1, 2026): slider handles on the line
-Written with Claude. Josh's 3.1.1 car photo: each slider handle sat above its line.
-Cause: Android 4.4 draws the handle at the top of the slider's inner space; the car's
-built-in slider look drew the line lower.
-- The slider now draws its own line (always through the middle) and its own round
-  handle (28 dp, light with a red or blue ring); the inner space is exactly one handle tall.
-- New PC check on Android 4.4: handle middle equals line middle. It failed on the 3.1.1
-  approach (14 vs 24) and passes now (24 vs 24). All layout checks still pass at the
-  car's size; install tests 27/27. Same signing key.
-- Not verified until it is on the car.
-
-## 3.1.3 (Dec 4, 2026): firmware 260507 + 260903, clean uninstall
-Written with Claude. Prepares Auto Seat for the NEMESIS Package Store, whose guide asks
-that a package be installed, used and uninstalled with the head unit "back to how it was".
-- Firmware: the installer and the package's own check now accept firmware whose name
-  (ro.build.product, what NEMESIS uses for store compatibility) ends in .260507 or .260903,
-  the two firmware families where the seat and wheel commands are confirmed the same.
-  260507 has more than one variant, so one exact build is no longer required. Josh's
-  verified build is also accepted by name. Any other firmware is refused, nothing changes.
-  The seat and wheel services must also exist, or the install is refused.
-- Store listing: os="*.260507,*.260903", models=any (so the store shows full
-  compatibility on those firmware and the package's own check guards the rest).
-- Uninstall: new postuninstall hook removes the settings folder and run files. NEMESIS
-  runs that hook on updates too; on an update it runs from inside the package folder,
-  on an uninstall from a temporary copy, so the hook tells them apart and keeps your
-  settings on updates. Uses only plain rm/rmdir.
-- App and background service unchanged from 3.1.2 / 3.0.1.
-- PC install tests 39/39 (new: 3.1.2 -> 3.1.3 keeps settings, 3.1.3 -> 3.1.3 keeps
-  settings, 260507 installs, other firmware refused, missing wheel service refused,
-  uninstall removes settings and run files, reinstall works). Uninstall-test stick 10/10,
-  including proof that it catches 3.1.2's leftover settings.
-- Not verified until it is on the car: the real firmware and model names, and the
-  uninstall through NEMESIS Manager.
+## Car test (one parked test, cold enough for a passenger level to apply)
+1. Insert the stick: install. Set the Cool passenger box as wanted, or raise Cool above the
+   outside temperature with Cool passenger on Low, and Save.
+2. Turn the car off and on. Passenger seat empty: it must stay off.
+3. Sit in the passenger seat unbuckled (off), buckle (on within about 5 s), get out (off after
+   about 30 s). Then set the temperatures back.

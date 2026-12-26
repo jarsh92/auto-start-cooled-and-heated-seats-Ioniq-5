@@ -1,0 +1,2 @@
+5d6017c23db3ad92bcc845ad1a2072ba6dee6b721f357e4c28bba7bb865ad95d  Auto-Seat-3.3.4-USB.zip
+bb38361e6c9edf167871fa2fb6b38f4d8bc06199728a8190235cc896093fb90a  autoseat.heat-3.3.4.zip
