@@ -1,0 +1,97 @@
+name: Report a problem
+description: Auto Seat did something wrong, did nothing, or won't install
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for trying Auto Seat! The more you can fill in, the easier it is to track down. If you don't know an answer, just say so.
+
+        **Not a bug:** the car can't turn on the seats during a Bluelink remote start, or the steering wheel heat during a key fob remote start.
+
+        **This page is public.** Please leave out your VIN, phone number, address and account details.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What's the problem?
+      options:
+        - Seats or steering wheel didn't come on
+        - Seats or steering wheel came on when they shouldn't have
+        - Seats or steering wheel won't turn off
+        - Wrong heat or ventilation level
+        - Passenger seat problem
+        - Won't install or update
+        - My car isn't supported yet
+        - Something else
+    validations:
+      required: true
+  - type: input
+    id: car
+    attributes:
+      label: Your car
+      description: Year, model, trim and country. Does it have ventilated seats and a heated steering wheel?
+      placeholder: 2023 Ioniq 5 Limited, US, ventilated seats, heated wheel
+    validations:
+      required: true
+  - type: input
+    id: firmware
+    attributes:
+      label: Software Version
+      description: On the car, go to General Settings > SW Info. Use the Software Version, not the Firmware Version. Auto Seat only installs if it ends in 260507 or 260903.
+      placeholder: NEEV23.USA.0000.V016.010.260903
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Auto Seat and NEMESIS versions
+      description: In NEMESIS Manager, Auto Seat is under My Packages, and the NEMESIS version is under About.
+      placeholder: Auto Seat 3.3.4, NEMESIS 1.18.0
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you expect, and what did the seats or steering wheel do? Include the outside temperature on the dash and how you started the car (button, key fob or Bluelink).
+    validations:
+      required: true
+  - type: input
+    id: others
+    attributes:
+      label: Do you have any other seat apps installed?
+      description: Such as Cold-start Heat, Comfort & Startup or Basic Seat Comfort. Two seat apps will fight over the seats.
+      placeholder: None
+    validations:
+      required: true
+  - type: textarea
+    id: settings
+    attributes:
+      label: Your Auto Seat settings
+      description: Your temperatures and levels, and whether Passenger seat on automatic is set to Buckled or Always. Photos of the main screen and the Settings screen work great.
+  - type: dropdown
+    id: often
+    attributes:
+      label: How often does it happen?
+      options:
+        - Just once
+        - Sometimes
+        - Every time
+        - Not sure
+  - type: textarea
+    id: log
+    attributes:
+      label: Diagnostic log
+      description: |
+        This is the most helpful thing you can send. Please do steps 1 and 3 while parked.
+        1. In Auto Seat, open Settings, turn Diagnostic logging on, then press Save. It only records from then on.
+        2. Use the car as usual until the problem happens again.
+        3. Plug in a FAT32 USB stick, open Settings and press "Copy diagnostic log to USB".
+        4. Drag the file coldstart-diag.log from the stick into this box.
+
+        The log shows the dates and times your car was started. If a USB install failed, attach the install log it left on the stick instead.
+  - type: textarea
+    id: other
+    attributes:
+      label: Anything else?
+      description: For example, whether it worked in an earlier version.
