@@ -46,7 +46,7 @@ body:
     attributes:
       label: Auto Seat and NEMESIS versions
       description: In NEMESIS Manager, Auto Seat is under My Packages, and the NEMESIS version is under About.
-      placeholder: Auto Seat 3.3.4, NEMESIS 1.18.0
+      placeholder: Auto Seat 3.4.1, NEMESIS 1.18.0
     validations:
       required: true
   - type: textarea

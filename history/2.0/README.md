@@ -24,7 +24,7 @@ The earlier stable download below still contains the known startup bug.
 
 ## Download and install
 
-**This is an old version. Please use [Auto Seat 3.3.4](https://github.com/jarsh92/auto-start-cooled-and-heated-seats-Ioniq-5/releases/tag/v3.3.4) instead.** Kept for the record: **[old Auto Seat 2.0 USB installer](https://github.com/jarsh92/auto-start-cooled-and-heated-seats-Ioniq-5/releases/download/v2.0-autoseat.heat-r1/Auto-Seat-2.0-autoseat.heat-USB.zip)**
+**This is an old version. Please use [Auto Seat 3.4.1](https://github.com/jarsh92/auto-start-cooled-and-heated-seats-Ioniq-5/releases/tag/v3.4.1) instead.** Kept for the record: **[old Auto Seat 2.0 USB installer](https://github.com/jarsh92/auto-start-cooled-and-heated-seats-Ioniq-5/releases/download/v2.0-autoseat.heat-r1/Auto-Seat-2.0-autoseat.heat-USB.zip)**
 
 1. Extract **all contents** of this one ZIP directly onto an otherwise empty USB. `NEMESIS.data` and `NEMESIS.sh` must be at the top level. Leave the inner package ZIP compressed.
 2. If an older Auto Seat is installed, use **NEMESIS → My Packages → Auto Seat → Uninstall** first. Removing only the Android app icon does not remove its NEMESIS service/package. Existing users of this exact `autoseat.heat` version should not reinstall unnecessarily.
