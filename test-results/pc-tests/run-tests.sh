@@ -13,6 +13,7 @@ stop_svc() {
     [ -n "$PID" ] && kill "$PID" 2>/dev/null
     sleep 0.5
     pkill -f "tail -n \+1 -f $F/events.txt" 2>/dev/null
+    pkill -f "tail -n \+1 -f $F/main.txt" 2>/dev/null
     PID=
 }
 reboot() {   # a head-unit reboot clears /dev
@@ -371,6 +372,43 @@ fresh; echo 1 > "$ST/pass_mode"; echo 3 > "$ST/vent_pass"; start_svc; ign "12-21
 smp 1 0; smp 1 0; smp 1 0; smp 0 1; smp 0 1; smp 0 1; smp 0 1; smp 0 1; smp 0 1; smp 0 1
 checkp "vent on, then off once the seat is empty" "call com.hkmc.micom.usm 214 i32 5
 $P2"
+
+echo "== 33. Temperature unit (3.4.0): C car, outTemperature source"
+ufresh() { fresh; rm -f "$ST/car_unit" 2>/dev/null || python3 -I -c "import os;os.path.exists('$ST/car_unit') and os.remove('$ST/car_unit')"; }
+isunit() { [ "$(cat $ST/car_unit 2>/dev/null)" = "$2" ] && { PASS=$((PASS+1)); echo "PASS  $1"; } || { FAIL=$((FAIL+1)); echo "FAIL  $1: car_unit=[$(cat $ST/car_unit 2>/dev/null)] expected [$2]"; }; }
+ufresh; start_svc; ign "12-29 07:00:00.000" 1; temp "12-29 07:00:00.500" 4.0 1; echo '12-29 07:00:01.000 D/Eco( 1): {"outTemperature":4}' >> "$F/main.txt"; sleep 5
+isunit "C saved when the temperature came from outTemperature" 1
+grep -q "outside 39F (eco 4C)" "$ST/decisions.log" && { PASS=$((PASS+1)); echo "PASS  temperature still converted to F"; } || { FAIL=$((FAIL+1)); echo "FAIL  conversion"; }
+ufresh; start_svc; ign "12-29 07:00:00.000" 1; echo '12-29 07:00:01.000 D/Eco( 1): {"outTemperature":4}' >> "$F/main.txt"; sleep 4
+isunit "outTemperature alone: unit stays unknown" ""
+ufresh; start_svc; ign "12-29 07:00:00.000" 1; temp "12-29 07:00:00.500" -40.0 3; temp "12-29 07:00:00.700" -40.0 0; sleep 3; isunit "start-up values 3 and 0 ignored" ""
+temp "12-29 07:00:04.000" -40.0 2; temp "12-29 07:00:06.000" 44.0 2; sleep 5; isunit "F car saved as F" 2
+ufresh; echo 1 > "$ST/car_unit"; start_svc; ign "12-29 07:00:00.000" 1; temp "12-29 07:00:00.500" 44.0 2; sleep 5; isunit "car switched from C to F: updated" 2
+check "unit work changes no seat command" "$HEAT"
+
+echo "== 34. Unit: automatic off, mid-drive change, start-up placeholder, restart"
+ufresh; echo 0 > "$ST/enabled"; start_svc; temp "12-29 08:00:00.000" 4.0 1; sleep 3; isunit "automatic off: unit still saved" 1
+check "automatic off: still no seat command" ""
+temp "12-29 08:05:00.000" 40.0 2; sleep 3; isunit "changed to F mid-drive" 2
+temp "12-29 08:06:00.000" 4.0 1; sleep 3; isunit "changed back to C mid-drive" 1
+temp "12-29 08:07:00.000" -40.0 2; temp "12-29 08:07:00.100" -40.0 3; temp "12-29 08:07:00.200" 1.0 12; temp "12-29 08:07:00.300" 1.0 255; sleep 3; isunit "-40 placeholder, 3, 12 and 255 do not change a C car" 1
+: > "$F/main.txt"; sleep 1; isunit "log rolled over: still saved" 1
+ufresh; temp "12-29 09:00:00.000" 44.0 2; start_svc; sleep 3; isunit "service start picks up a line already logged" 2
+stop_svc; temp "12-29 09:01:00.000" 4.0 1; start_svc; sleep 3; isunit "restart picks up a change made while stopped" 1
+kill "$PID"; sleep 1; PID=
+[ -z "$(pgrep -f "tail -n \+1 -f $F/main.txt")" ] && { PASS=$((PASS+1)); echo "PASS  unit reader stops with the service"; } || { FAIL=$((FAIL+1)); echo "FAIL  unit reader still running"; }
+
+echo "== 35. Line with no unit: the car's saved unit beats the app setting"
+nounit() { echo "$1 D/SplitScreenClimateView( 1343): setOutsideTempUIAdvanced::temp = $2" >> "$F/main.txt"; }
+ufresh; echo 1 > "$ST/car_unit"; echo 0 > "$ST/ui_temp_is_c"; start_svc; ign "12-29 10:00:00.000" 1; nounit "12-29 10:00:00.500" 4.0; sleep 5
+grep -q "dash 4C cfg" "$ST/decisions.log" && { PASS=$((PASS+1)); echo "PASS  saved C car wins over F setting"; } || { FAIL=$((FAIL+1)); echo "FAIL  saved C ignored"; }
+ufresh; echo 2 > "$ST/car_unit"; echo 1 > "$ST/ui_temp_is_c"; start_svc; ign "12-29 10:00:00.000" 1; nounit "12-29 10:00:00.500" 40.0; sleep 5
+grep -q "dash 40F cfg" "$ST/decisions.log" && { PASS=$((PASS+1)); echo "PASS  saved F car wins over C setting"; } || { FAIL=$((FAIL+1)); echo "FAIL  saved F ignored"; }
+ufresh; echo 1 > "$ST/ui_temp_is_c"; start_svc; ign "12-29 10:00:00.000" 1; nounit "12-29 10:00:00.500" 4.0; sleep 5
+grep -q "dash 4C cfg" "$ST/decisions.log" && { PASS=$((PASS+1)); echo "PASS  unit unknown: setting used"; } || { FAIL=$((FAIL+1)); echo "FAIL  setting not used"; }
+
+echo "== 36. A -1 F start-up line does not change a C car"
+ufresh; echo 1 > "$ST/car_unit"; start_svc; temp "12-29 11:00:00.000" -1.0 2; sleep 3; isunit "-1 / tempunit 2 ignored" 1
 
 echo "== 15. Stopping the service stops its log reader"
 fresh; start_svc; sleep 1

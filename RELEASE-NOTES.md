@@ -1,3 +1,17 @@
+# Auto Seat 3.4.1 (`autoseat.heat`)
+
+**NEMESIS package — NEMESIS only.** Written with Claude (Anthropic) under Josh Waldmire's direction. No independent human code review.
+
+## New since 3.3.4
+- **Temperatures follow your car's unit,** °C or °F. In °C the + and − buttons move 1 °C. Saved settings are unchanged.
+- **Copy diagnostic log** now says when it is writing and when it is done.
+
+Tried on one US car (2023 IONIQ 5), including switched to °C.
+
+**Downloads** (in [`downloads/3.4.1`](downloads/3.4.1)): USB installer, NEMESIS package, checksums.
+
+---
+
 # Auto Seat 3.3.4 (`autoseat.heat`)
 
 **NEMESIS package — NEMESIS only.** Not an HMG-API mod. Written with Claude (Anthropic) under Josh Waldmire's direction. No independent human code review.

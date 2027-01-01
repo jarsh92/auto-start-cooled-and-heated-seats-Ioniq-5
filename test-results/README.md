@@ -1,6 +1,6 @@
 # Auto Seat test results
 
-Latest: **3.3.4**, summarised in [../TEST-REPORT.md](../TEST-REPORT.md). The scripts in `pc-tests/` are the 3.3.4 ones. Everything below is the 3.1.3 record.
+Latest: **3.4.1**, summarised in [../TEST-REPORT.md](../TEST-REPORT.md). The scripts in `pc-tests/` are the 3.4.1 ones. Everything below is the 3.1.3 record.
 
 ## 3.1.3
 

@@ -1,4 +1,5 @@
 #!/system/bin/sh
+# 3.4.1 (written with Claude): "read" also returns the car's temperature unit.
 # Short, fixed-argument entry point. Keep shell bodies out of the NEMESIS socket.
 # 3.2.0 (written with Claude): "save" also takes the temperature-step settings
 # (34 values instead of 11; the 11-value form still works), and "read" also
@@ -62,6 +63,9 @@ case "$mode" in
             echo "$key=$value"
         done
         echo "last_temp_f=$(cat "$LOCKBASE/last.temp" 2>/dev/null)"
+        # 3.4.1: the car's unit as the service saved it. No log search here: on the
+        # car it ran past the app's time limit and the settings did not load.
+        echo "car_unit=$(cat "$STATE/car_unit" 2>/dev/null)"
         echo CONFIG_READ
         exit 0
         ;;

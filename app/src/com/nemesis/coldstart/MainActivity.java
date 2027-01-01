@@ -66,8 +66,10 @@ public class MainActivity extends Activity {
     boolean passBuckled = true;   // 3.3.3: passenger only when seated and buckled
     Button passBtn, tapped;
     int lastTempF = NO_TEMP;   // outside temperature of the last start, from the service
+    int carUnit = 0;           // 3.4.0: 1 = car shows C, 2 = F, 0 = not known yet
 
     TextView thrLabel, coolLabel, statusLabel, saveState;
+    LinearLayout unitRow;      // shown only until the car reports its unit
     Button saveBtn, gearBtn, enBtn, unitBtn, diagBtn, allOffBtn;
     Button heatTestBtn, ventTestBtn, applyDrvVent, applyPassVent, applyDrvHeat, applyPassHeat;
     Button[] drvHeatSeg, passHeatSeg, drvVentSeg, passVentSeg, wheelSeg, coolSeg;
@@ -181,8 +183,8 @@ public class MainActivity extends Activity {
         heat.addView(titleRow("Heating", Color.rgb(255, 138, 128), heatOneBtn, heatStepsBtn, heatTestBtn));
         heatOneBody = column(0);
         thrLabel = new TextView(this);
-        heatBar = slider(80, thresholdF, HEAT, "Heating threshold in Fahrenheit", new Slide() {
-            public void moved(int value) { thresholdF = value; changed(); }
+        heatBar = slider(80, thresholdF, HEAT, "Heating threshold", new Slide() {
+            public void moved(int value) { thresholdF = sliderToF(value); changed(); }
         });
         heatOneBody.addView(sliderRow(heatBar, thrLabel));
         drvHeatSeg = levels(new Pick() { public void picked(int v) { seatDrv = v; changed(); }});
@@ -212,8 +214,8 @@ public class MainActivity extends Activity {
         vent.addView(titleRow("Ventilation", Color.rgb(138, 176, 255), ventOneBtn, ventStepsBtn, ventTestBtn));
         ventOneBody = column(0);
         coolLabel = new TextView(this);
-        ventBar = slider(120, coolAboveF, BLUE, "Ventilation threshold in Fahrenheit", new Slide() {
-            public void moved(int value) { coolAboveF = value; changed(); }
+        ventBar = slider(120, coolAboveF, BLUE, "Ventilation threshold", new Slide() {
+            public void moved(int value) { coolAboveF = sliderToF(value); changed(); }
         });
         ventOneBody.addView(sliderRow(ventBar, coolLabel));
         drvVentSeg = levels(new Pick() { public void picked(int v) { ventDrv = v; changed(); }});
@@ -244,14 +246,17 @@ public class MainActivity extends Activity {
         settingsPage = panel();
         enBtn = control("", new Runnable() { public void run() { enabled = !enabled; changed(); }});
         settingsPage.addView(settingRow("Automatic on every start", "Heat or ventilate by outside temperature each time the car starts", enBtn), new LinearLayout.LayoutParams(-1, dp(52)));
-        unitBtn = control("", new Runnable() { public void run() { uiTempIsC = !uiTempIsC; changed(); }});
-        settingsPage.addView(settingRow("Dashboard temperature unit", "Only used when the car's log does not say °F or °C", unitBtn), new LinearLayout.LayoutParams(-1, dp(52)));
+        unitBtn = control("", new Runnable() { public void run() { uiTempIsC = !uiTempIsC; boolean wasLast = showsLastStart(); changed(); if (wasLast) statusLabel.setText(lastStartText()); }});
+        unitRow = settingRow("Temperature unit", "", unitBtn);
+        ((TextView) ((LinearLayout) unitRow.getChildAt(0)).getChildAt(1))
+                .setText("The car has not reported its unit yet. Choose what your dashboard shows.");
+        settingsPage.addView(unitRow, new LinearLayout.LayoutParams(-1, dp(52)));
         diagBtn = control("", new Runnable() { public void run() { diag = !diag; changed(); }});
         settingsPage.addView(settingRow("Diagnostic logging", "Record startup and command details", diagBtn), new LinearLayout.LayoutParams(-1, dp(52)));
         passBtn = control("", new Runnable() { public void run() { passBuckled = !passBuckled; changed(); }});
         settingsPage.addView(settingRow("Passenger seat on automatic", "Buckled: only with someone seated and belted. No seat heat under a child seat.", passBtn), new LinearLayout.LayoutParams(-1, dp(52)));
-        settingsPage.addView(control("Copy diagnostic log to USB", new Runnable() { public void run() { copyLogToUsb(); }}),
-                testParams());
+        copyBtn = control("Copy diagnostic log to USB", new Runnable() { public void run() { copyLogToUsb(); }});
+        settingsPage.addView(copyBtn, testParams());
 
         bodyScroll = new ScrollView(this);
         bodyScroll.setFillViewport(false);
@@ -272,6 +277,42 @@ public class MainActivity extends Activity {
         refresh();
         statusLabel.setText(lastStartText());
         if (loadError.length() > 0) statusLabel.setText(loadError);
+        ready = true;
+    }
+
+    // 3.4.0: coming back to an app that stayed open picks up the car's unit and the
+    // last start's temperature again. Settings on screen are left alone.
+    boolean ready = false;
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (!ready || loadError.length() > 0) return;
+        new Thread(new Runnable() {
+            public void run() {
+                final String result = runRootBounded(SeatCommands.read());
+                if (result.startsWith("ERR") || !result.contains("CONFIG_READ")) return;
+                runOnUiThread(new Runnable() {
+                    public void run() { applyCarValues(parse(result)); }
+                });
+            }
+        }).start();
+    }
+    void applyCarValues(java.util.Map<String, String> values) {
+        int unitNow = storedInt(values, "car_unit", 0), tempNow = storedInt(values, "last_temp_f", NO_TEMP);
+        if (unitNow == carUnit && tempNow == lastTempF) return;
+        // Never write over a command's progress or error message.
+        boolean showingLastStart = showsLastStart();
+        carUnit = unitNow; lastTempF = tempNow;
+        refresh();
+        if (showingLastStart) statusLabel.setText(lastStartText());
+    }
+    static java.util.Map<String, String> parse(String result) {
+        java.util.Map<String, String> values = new java.util.HashMap<String, String>();
+        for (String line : result.split("\n")) {
+            int equal = line.indexOf('=');
+            if (equal > 0) values.put(line.substring(0, equal), line.substring(equal + 1).trim());
+        }
+        return values;
     }
 
     interface Pick { void picked(int value); }
@@ -341,7 +382,8 @@ public class MainActivity extends Activity {
         row.addView(slider, new LinearLayout.LayoutParams(0, dp(SLIDER), 1));
         value.setTextColor(TEXT); value.setTextSize(16);
         value.setPadding(dp(8), 0, 0, 0);
-        row.addView(value, new LinearLayout.LayoutParams(-2, -2));
+        value.setGravity(Gravity.RIGHT);     // fixed width, so the slider never shifts as the number changes
+        row.addView(value, new LinearLayout.LayoutParams(dp(124), -2));
         return row;
     }
     SeekBar slider(int max, int value, int color, String description, final Slide slide) {
@@ -459,9 +501,51 @@ public class MainActivity extends Activity {
         wrap.addView(row, new LinearLayout.LayoutParams(-1, dp(HEAD + 6)));
         return wrap;
     }
-    // Heating steps stay colder from left to right, ventilation steps hotter, at least 1 °F apart.
+    // ---- 3.4.0 temperature unit (written with Claude) ------------------------
+    // Settings stay in F; only the screen changes. The car's unit wins; until it
+    // is known, the "Temperature unit" setting is used.
+    boolean showC() { return carUnit == 1 || (carUnit != 2 && uiTempIsC); }
+    String unit() { return showC() ? "°C" : "°F"; }
+    // Same whole-number conversion the service uses on a C reading (toward zero),
+    // so "below 6 °C" means exactly that to the service.
+    static int cToF(int c) { return c * 9 / 5 + 32; }
+    static int nearestC(int f) { return Math.round((f - 32) * 5f / 9f); }
+    // The C number for a heating "below" limit: the lowest whole C the car would NOT heat at.
+    static int belowC(int f) { int c = nearestC(f) - 2; while (cToF(c) < f) c++; return c; }
+    // For a ventilation "above" limit: the highest whole C the car would NOT ventilate at.
+    static int aboveC(int f) { int c = nearestC(f) + 2; while (cToF(c) > f) c--; return c; }
+    int limit(int f, boolean heat) { return !showC() ? f : heat ? belowC(f) : aboveC(f); }
+    // A temperature that was read (not a limit).
+    String reading(int f) { return (showC() ? nearestC(f) : f) + " " + unit(); }
+    // Slider range on screen: the whole degrees whose F value is inside 0..top.
+    int sliderMin() { return showC() ? -18 : 0; }          // -18 C = 0 F
+    int sliderMax(int top) {
+        if (!showC()) return top;
+        int c = nearestC(top); while (cToF(c) > top) c--; return c;
+    }
+    void showSlider(SeekBar bar, int f, int top, boolean heat) {
+        bar.setMax(sliderMax(top) - sliderMin());
+        bar.setProgress(limit(f, heat) - sliderMin());
+        bar.setContentDescription((heat ? "Heating" : "Ventilation") + " threshold, "
+                + limit(f, heat) + (showC() ? " degrees Celsius" : " degrees Fahrenheit"));
+    }
+    int sliderToF(int progress) { int v = progress + sliderMin(); return showC() ? cToF(v) : v; }
+
+    // Heating steps stay colder from left to right, ventilation steps hotter, at least 1 degree apart.
     void moveStep(boolean heat, int i, int delta) {
         int[] t = heat ? heatT : ventT;
+        if (showC()) {
+            // One whole C per press. Never pulled to a neighbour: if there is no
+            // room in that direction, nothing changes.
+            int c = limit(t[i], heat) + delta;
+            int f = cToF(c);
+            if (f < 0 || f > (heat ? 80 : 120)) return;
+            int before = heat ? i + 1 : i - 1, after = heat ? i - 1 : i + 1;  // colder, hotter neighbour
+            if (delta < 0 && before >= 0 && before < 3 && c <= limit(t[before], heat)) return;
+            if (delta > 0 && after >= 0 && after < 3 && c >= limit(t[after], heat)) return;
+            t[i] = f; changed();
+            return;
+        }
         int lo, hi;
         if (heat) { lo = i < 2 ? t[i + 1] + 1 : 0; hi = i > 0 ? t[i - 1] - 1 : 80; }
         else { lo = i > 0 ? t[i - 1] + 1 : 0; hi = i < 2 ? t[i + 1] - 1 : 120; }
@@ -481,6 +565,12 @@ public class MainActivity extends Activity {
         if (f != NO_TEMP && ventSteps && !heatWouldRun(f)) for (int i = 0; i < 3; i++) if (f > ventT[i]) s = i;
         return s;
     }
+    // True while the status line holds the last-start text, even one made before a
+    // setting on screen was changed.
+    boolean showsLastStart() {
+        String t = statusLabel.getText().toString();
+        return loadError.length() == 0 && (t.startsWith("Last start ") || t.equals(lastStartText()));
+    }
     String lastStartText() {
         if (lastTempF == NO_TEMP) return "Saved settings run automatically on every start.";
         String what;
@@ -490,7 +580,7 @@ public class MainActivity extends Activity {
         else if (v >= 0) what = VENT_STEP[v] + " ventilation step";
         else if (!ventSteps && coolEnabled && lastTempF > coolAboveF) what = "ventilation";
         else what = "no seat change";
-        return "Last start " + lastTempF + " °F → " + what;
+        return "Last start " + reading(lastTempF) + " → " + what;
     }
     void flat(Button b) {
         android.graphics.drawable.StateListDrawable states = new android.graphics.drawable.StateListDrawable();
@@ -527,10 +617,11 @@ public class MainActivity extends Activity {
         cell.setBackground(bg);
         name.setText(step.toUpperCase() + (now ? " · NOW" : ""));
         name.setTextColor(now ? NOW : Color.rgb(191, 197, 208));
-        temp.setText(f + "°F");
+        int shown = limit(f, heat);
+        temp.setText(shown + unit());
         String side = heat ? "Heating " : "Ventilation ";
-        minus.setContentDescription(side + step + " step temperature " + f + " °F: lower");
-        plus.setContentDescription(side + step + " step temperature " + f + " °F: raise");
+        minus.setContentDescription(side + step + " step temperature " + shown + " " + unit() + ": lower");
+        plus.setContentDescription(side + step + " step temperature " + shown + " " + unit() + ": raise");
     }
     void showMode(Button one, Button steps, boolean useSteps, String side) {
         styleButton(one, useSteps ? GRAPHITE : OFF_SEL);
@@ -554,8 +645,10 @@ public class MainActivity extends Activity {
         return row;
     }
     void updateThr() {
-        if (thrLabel != null) thrLabel.setText("Below " + thresholdF + " °F · " + Math.round((thresholdF - 32) * 5f / 9f) + " °C");
-        if (coolLabel != null) coolLabel.setText("Above " + coolAboveF + " °F · " + Math.round((coolAboveF - 32) * 5f / 9f) + " °C");
+        if (thrLabel != null) thrLabel.setText("Below " + limit(thresholdF, true) + " " + unit());
+        if (coolLabel != null) coolLabel.setText("Above " + limit(coolAboveF, false) + " " + unit());
+        if (heatBar != null) showSlider(heatBar, thresholdF, 80, true);
+        if (ventBar != null) showSlider(ventBar, coolAboveF, 120, false);
     }
     void showChoice(Button[] row, int selected, int color, String what) {
         for (int i = 0; i < row.length; i++) {
@@ -584,8 +677,10 @@ public class MainActivity extends Activity {
         passBtn.setText(passBuckled ? "Buckled" : "Always");
         passBtn.setContentDescription("Passenger seat on automatic: " + (passBuckled ? "When buckled in" : "Always"));
         styleButton(passBtn, passBuckled ? BLUE : GRAPHITE);
-        unitBtn.setText(uiTempIsC ? "°C" : "°F");
-        unitBtn.setContentDescription("Dashboard temperature unit: " + (uiTempIsC ? "°C" : "°F"));
+        boolean carKnown = carUnit == 1 || carUnit == 2;
+        unitRow.setVisibility(carKnown ? View.GONE : View.VISIBLE);
+        unitBtn.setText(unit());
+        unitBtn.setContentDescription("Temperature unit: " + unit() + ", tap to change");
         applyDrvHeat.setContentDescription(seatDrv == 0 ? "Turn driver seat Off" : "Apply driver heating");
         applyPassHeat.setContentDescription(seatPass == 0 ? "Turn passenger seat Off" : "Apply passenger heating");
         applyDrvVent.setContentDescription(ventDrv == 0 ? "Turn driver seat Off" : "Apply driver ventilation");
@@ -640,12 +735,7 @@ public class MainActivity extends Activity {
             loadError = "Could not load saved settings: " + result + ". Reopen the app before saving.";
             return;
         }
-        java.util.Map<String, String> values = new java.util.HashMap<String, String>();
-        for (String line : result.split("\n")) {
-            int equal = line.indexOf('=');
-            if (equal > 0) values.put(line.substring(0, equal), line.substring(equal + 1).trim());
-        }
-        applyValues(values);
+        applyValues(parse(result));
     }
 
     // Settings from the helper's "read". Values a 3.1.3 install never wrote stay at the
@@ -679,6 +769,7 @@ public class MainActivity extends Activity {
         if (vt[0] < vt[1] && vt[1] < vt[2]) System.arraycopy(vt, 0, ventT, 0, 3);
         passBuckled = storedInt(values, "pass_mode", 1) == 1;
         lastTempF = storedInt(values, "last_temp_f", NO_TEMP);
+        carUnit = storedInt(values, "car_unit", 0);
     }
 
     void saveConfig() {
@@ -690,7 +781,7 @@ public class MainActivity extends Activity {
         boolean ventOn = ventSteps || coolEnabled;
         int ventStart = ventSteps ? ventT[0] : coolAboveF;
         if (ventOn && ventStart <= heatStart) {
-            toast("Ventilation must start above where heating starts (" + heatStart + " °F)");
+            toast("Ventilation must start above where heating starts (" + limit(heatStart, true) + " " + unit() + ")");
             return;
         }
         String request;
@@ -832,18 +923,37 @@ public class MainActivity extends Activity {
     }
 
     // copy diag.log onto a plugged-in USB stick (for users without ADB)
+    // 3.4.1: the button itself says when it is writing and when it is done. The
+    // copy runs off the screen thread so that the "Writing" text can be drawn.
+    Button copyBtn;
+    boolean copying = false;
     void copyLogToUsb() {
-        String cmd = "L=" + STATE + "/diag.log; [ -f \"$L\" ] || { echo NOLOG; exit 0; }; "
+        if (copying) return;
+        copying = true;
+        copyBtn.setText("Writing to USB… leave the stick in");
+        statusLabel.setText("Copying diag.log to USB…");
+        final String cmd = "L=" + STATE + "/diag.log; [ -f \"$L\" ] || { echo NOLOG; exit 0; }; "
             + "for u in /storage/usb0 /storage/usb1 /mnt/media_rw/usb0 /mnt/usbhost0; do "
-            + "[ -d \"$u\" ] && cp \"$L\" \"$u/coldstart-diag.log\" 2>/dev/null && { echo COPIED $u; break; }; done";
-        String r = runRoot(cmd).trim();
+            + "[ -d \"$u\" ] && cp \"$L\" \"$u/coldstart-diag.log\" 2>/dev/null && { sync; echo COPIED $u; break; }; done";
+        new Thread(new Runnable() {
+            public void run() {
+                final String r = runRoot(cmd).trim();
+                runOnUiThread(new Runnable() { public void run() { copyDone(r); }});
+            }
+        }).start();
+    }
+    void copyDone(String r) {
+        copying = false;
         if (r.startsWith("COPIED")) {
+            copyBtn.setText("Done. Copied to USB, you can remove the stick");
             toast("Log copied to USB");
             statusLabel.setText("diag.log copied to " + r.substring(6).trim() + " as coldstart-diag.log");
         } else if (r.startsWith("NOLOG")) {
+            copyBtn.setText("No log yet. Nothing was copied");
             toast("No log yet");
             statusLabel.setText("No diag.log yet. Turn Diagnostic logging On, Save, then start the car once.");
         } else {
+            copyBtn.setText("Not copied. Check the stick and tap again");
             toast("No USB found");
             statusLabel.setText("No USB stick detected. Insert a FAT32 stick and try again.");
         }

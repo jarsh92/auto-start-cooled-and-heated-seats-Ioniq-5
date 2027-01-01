@@ -1,77 +1,48 @@
-# 3.3.4 test report (2026-12-25, written with Claude)
+# Auto Seat 3.4.1 test report
 
-PC results below. Car check the same night: install PASS, start heat and passenger detection worked; the passenger-Off-then-driver-button fix was not exercised on the car.
+Written with Claude (AI), Dec 31, 2026. No independent human code review.
 
-- Service 73/73, app helper 33/33, install 36/36 (NEMESIS 1.17.3), 38/38 (1.17.4), 38/38 (1.18.0). Screen tests not rerun (screens unchanged).
-- The tests for the four fixes (28-31) each failed on 3.3.3 and pass on 3.3.4.
-- Independent review by a Claude Opus agent: no release blocker. Its vent readback and newer-start findings are fixed. No human code review.
-- Still open (minor): a busy command lock skips that start; a service restart mid-drive does not resume passenger watching; a hand change in the instant before the automatic command can be overwritten; a command lock left by a killed app helper stays until service restart or reboot.
+## 3.4.1 fix (Dec 31)
+On the car, 3.4.0 once showed "Could not load saved settings: ERR timed out". Likely cause: the
+settings load searched the whole car log (added in 3.4.0). 3.4.1 reads only the unit the service
+saved. The service is unchanged except its version comments. The Copy diagnostic log button now shows writing and done. A later Opus (AI) review of 3.4.1 found no blocker.
+PC: app helper 38/38, screen tests 23/23, install 42/42 (NEMESIS 1.18.0). Then run on the car Dec 31: see Not verified.
+The table below is from 3.4.0 (Dec 29).
 
----
+## Change
+The app shows every temperature in the car's own unit (°C or °F).
+- Unit source: `tempunit` on the car's `setOutsideTempUIAdvanced` log line (1 = °C, 2 = °F).
+  0, 3 and other values are ignored. `outTemperature` is never used for the unit.
+- The "Temperature unit" setting shows only until the car reports a unit, then it is hidden.
+  The service also prefers the car's saved unit for a climate line that has no unit.
+- Settings stay stored in °F. Seat commands and start decisions are unchanged.
+- °C limits use the same conversion the service applies to a °C reading, so "below 6 °C"
+  means the car heats at 5 °C and not at 6 °C. Some saved defaults therefore read one degree
+  above simple conversion (38 °F shows as 4 °C).
 
-# 3.3.3 (2026-12-22, written with Claude)
+## Review
+An Opus (AI) review found no blocker. Fixed afterwards: the unit is now followed live by the
+service (also with automatic off, after a restart, and on a mid-drive change), -40 placeholder
+lines and values like 12 or 255 are ignored, the start-up decision no longer does the unit
+lookup first, a late refresh no longer overwrites a command message, and the slider label
+has a fixed width.
 
-Fix: old boot clock date (10-31 / 11-01 2000, 01-01 2015). The service goes by log order, not log dates.
+A second Opus review covered the hidden unit row and saved-unit fallback (no blocker). Its
+small findings were fixed and PC-tested, not reviewed again.
 
-Verified on the PC: service tests 68/68 (new test 27 fails on 3.3.2, passes on 3.3.3); action tests 25/25; install tests 36/36 (NEMESIS 1.17.3) and 38/38 (1.17.4). Test 23 had invalid time stamps that hid its last samples; corrected.
+## Tested on the PC (passed)
+| Area | Result |
+|---|---|
+| Background service (real mksh, car log format) | 93/93 |
+| App helper (save, read, commands, unit) | 46/46 |
+| Screen tests on Android 4.4 | 22/22, plus 6 screen drawings |
+| NEMESIS 1.17.3 / 1.17.4, earlier 3.4.0 build | 40/40 and 42/42 |
+| Install/update/downgrade/uninstall, NEMESIS 1.18.0 | 42/42 |
 
-Also adds the Package Manager icon (favicon=icon.png).
+## Not verified
+- 3.4.1 ran on one US car (Dec 31): install PASS, °F then °C after switching, loaded after a restart.
+  No car sold as metric has been tried.
+- How often the car logs the climate line, and whether it always does so right after a unit change (it did once).
 
-Not verified: on the car. Known limit: a hand change to the passenger seat within about 5 s of automatic heat may not be noticed.
-
-# Auto Seat 3.3.2 — PC test report (2026-12-22)
-
-Fixes after an Opus review of 3.3.1: old ignition lines are skipped by position after a service start (both failures reproduced on the PC before the fix); the check stick copies the decision log during the recording; test steps include a car off/on.
-
-* Service 64/64, app helper and install results in the project status note. App screen code unchanged apart from the version number; screen tests not rerun.
-* NOT verified on the car.
-
-Still open from the review: passenger Off can be undone by a driver button within about 4 s; seat commands can still be sent if the car is turned off while waiting for a temperature; a stale command lock after a service kill; a 2000-dated boot clock breaks starts January to October.
-
-Earlier reports:
-
-# Auto Seat 3.3.1 — PC test report (2026-12-22)
-
-Fix for 3.3.0: on the car the passenger seat never turned on, because the car's `rm` stops at the first missing file and the old "car off" marker survived each start. The PC stand-in `rm` now behaves the same way; the new test failed before the fix and passes after it.
-
-* Service 62/62, app helper 25/25, install 35/35 (NEMESIS 1.17.3) and 37/37 (1.17.4).
-* App screen code is unchanged apart from the version number; screen tests were not rerun.
-* NOT yet verified on the car.
-
-Earlier report (3.3.0):
-
-# Auto Seat 3.3.0 — PC test report (2026-12-21)
-
-Written with Claude.
-
-## What changed from 3.2.0
-* Passenger detection: with "Passenger seat on automatic: Buckled" (the default) the passenger
-  seat is commanded only while the car reports someone seated (OccupancyPa 1) and buckled
-  (SeatBeltPs 0). Watched for the whole drive; off after about 30 s empty; a change made by
-  hand or with a passenger button in the app ends it for that drive. "Always" = 3.2.0.
-* Only the tapped button shows "Sending…"; the others are no longer greyed out.
-* Recording stick ends when the car is turned off (30-minute safety limit).
-
-## Results (PC only)
-| Test | Result |
-| --- | --- |
-| Background service (run-tests.sh, includes passenger cases) | 60 of 60 |
-| App helper (run-action-tests.sh) | 25 of 25 |
-| App screen, Android 4.4 (tests/ui) | 14 of 14 |
-| Install / update, NEMESIS 1.17.4 | 37 of 37 |
-| Install / update, NEMESIS 1.17.3 | 35 of 35 |
-| Recording stops at ignition off (stand-in) | pass |
-
-## NOT verified
-* Passenger detection on the car. The signals were recorded on the car with 3.2.0; 3.3.0's
-  handling of them has only run on the PC.
-* How soon after a start the signals are right. A bag on the seat. Vent-level readback.
-* The "Sending…" label has no automated test.
-* Passenger watching does not resume if the background service restarts mid-drive.
-
-## Car test (one parked test, cold enough for a passenger level to apply)
-1. Insert the stick: install. Set the Cool passenger box as wanted, or raise Cool above the
-   outside temperature with Cool passenger on Low, and Save.
-2. Turn the car off and on. Passenger seat empty: it must stay off.
-3. Sit in the passenger seat unbuckled (off), buckle (on within about 5 s), get out (off after
-   about 30 s). Then set the temperatures back.
+## Known, small
+- Two steps saved 1 °F apart can show the same °C number until one is moved.

@@ -1,4 +1,4 @@
-# Auto Seat 3.3.4 for Hyundai Gen5W head units (NEMESIS)
+# Auto Seat 3.4.1 for Hyundai Gen5W head units (NEMESIS)
 
 > ✅ **NEMESIS package — NEMESIS only.** Auto Seat installs and runs through [NEMESIS](https://github.com/xwtk/hmg_nemesis) (NEMESIS Package Store or a NEMESIS USB stick) and needs nothing else. **It is not an HMG-API mod:** it does not use, need or install HMG-API, and it is not distributed through HMG-API. If you're looking at an "Auto Seat"-style listing marked *HMG-API*, that's a different project.
 
@@ -14,18 +14,21 @@ Auto Seat turns on your heated seats and steering wheel, or your ventilated seat
 - **Ventilation:** above a second temperature you choose, it turns on driver and/or passenger seat ventilation (Off / Low / Med / High each).
 - **Temperature steps (new).** Each side can stay on **One level** or switch to **Steps**: three temperatures (Cool / Cold / Freezing, or Warm / Hot / Very hot), each with its own levels. Nothing changes after updating until you switch and Save.
 - **Passenger detection (new).** By default the passenger seat comes on only when someone is seated **and** buckled. Choose *Always* in Settings for the old behaviour. **Do not use seat heat under a child seat.**
+- **Your car's unit (new).** Temperatures show in °C or °F, following the car's own setting. The old unit setting shows only until the car has reported its unit.
 - **Every real start.** One decision each time the car's ignition turns on, including restarts where the head unit never rebooted.
 - **Ignores wakes with nobody driving.** Battery-check wakes, Bluelink wakes, opening a door or waking the screen never trigger it.
 - **Ignores "not ready" temperatures.** The car briefly reports −40° (and −1) right after starting; Auto Seat waits for the real reading.
 - **Your button wins.** If you press a seat button in Auto Seat after a start, it leaves that drive alone.
 - **An old clock date is no problem.** The head unit sometimes boots with a date from years ago; Auto Seat goes by the order of the car's log, not its dates.
-- **One screen, no scrolling**, built for the car's display. Rarely used options (automatic on/off, temperature unit, diagnostic log) are behind **Settings**.
+- **One screen, no scrolling**, built for the car's display. Rarely used options (automatic on/off, diagnostic log) are behind **Settings**.
 - Settings are kept when you update and **removed when you uninstall**, so the head unit is left exactly as it was.
 
 <img src="screenshots/screen-settings.png" alt="Auto Seat settings page (drawn on a PC)" width="720">
 
 ## Does it work? The test record
 
+- **3.4.1 on the car, Dec 31, 2026:** install PASS with settings kept; screen showed °F, then °C after the car was switched to °C; settings loaded after a restart. Tried on one US car only.
+- **3.4.1 on the PC:** app button helper 38/38, screen tests 23/23, install and update 42/42 (NEMESIS 1.18.0).
 - **3.3.4 on the car, Dec 25, 2026:** install PASS; driver seat and wheel heated at start; passenger seat stayed off until someone was seated and buckled; turning it off on the car's own screen was respected.
 - **3.3.3 on the car, Dec 23 – 24:** starts below the heat step heated as set, including boots dated 01-01; an empty buckled belt did not turn the passenger seat on.
 - **PC tests on 3.3.4:** background service 73/73, app button helper 33/33, install and update 36/36 (NEMESIS 1.17.3), 38/38 (1.17.4), 38/38 (1.18.0). Screen tests were not rerun after 3.3.0.
@@ -47,7 +50,7 @@ Auto Seat installs only on head-unit firmware where its seat and wheel commands 
 
 | Car | Status |
 | --- | --- |
-| Josh's 2023 IONIQ 5 Limited AWD (US), firmware `NEEV23.USA.0000.V016.010.260903`, NEMESIS 1.18.0 | Used daily since Nov 29, 2026. 3.3.4 installed and checked Dec 25. |
+| Josh's 2023 IONIQ 5 Limited AWD (US), firmware `NEEV23.USA.0000.V016.010.260903`, NEMESIS 1.18.0 | Used daily since Nov 29, 2026. 3.4.1 installed and checked Dec 31. |
 | Other Gen5W cars on 260507 or 260903 | Should work (same commands) but **not tested**. Reports welcome. |
 | Other firmware, ccNC, non-Gen5W | Not supported; the installer refuses. |
 
@@ -59,11 +62,11 @@ Ventilation only works if your seats have it. Auto Seat can't yet detect whether
 
 **From the NEMESIS Package Store:** find **Auto Seat** and tap Install.
 
-**From USB** — download **[`Auto-Seat-3.3.4-USB.zip`](downloads/3.3.4/Auto-Seat-3.3.4-USB.zip)** ([checksums](downloads/3.3.4/SHA256SUMS.txt)):
+**From USB** — download **[`Auto-Seat-3.4.1-USB.zip`](downloads/3.4.1/Auto-Seat-3.4.1-USB.zip)** ([checksums](downloads/3.4.1/SHA256SUMS.txt)):
 
-1. Unzip it onto the top level of a USB stick. Leave the inner `autoseat.heat-3.3.4.zip` zipped.
+1. Unzip it onto the top level of a USB stick. Leave the inner `autoseat.heat-3.4.1.zip` zipped.
 2. Car parked, head unit fully started: insert the stick and approve **Execute**. Wait about 30 seconds.
-3. `Auto-Seat-3.3.4-Install.log` on the stick ends with `RESULT: PASS`, or `RESULT: FAIL` and the reason.
+3. `Auto-Seat-3.4.1-Install.log` on the stick ends with `RESULT: PASS`, or `RESULT: FAIL` and the reason.
 
 Updating from Auto Seat 2.0 / 3.x keeps your settings. If you have the old **Cold-start Heat** (`coldstart.heat`) package, uninstall it first; the two would fight over the seats. Don't run another automatic seat mod alongside Auto Seat for the same reason.
 
@@ -87,7 +90,7 @@ Source layout: `app/` (Android app, Java), `package/` (NEMESIS package: `NEMESIS
 
 MIT licensed — inspect it, fork it, adapt it (with AI tools too), and keep the license and credits. Issues are welcome, especially reports from other cars: include model, year, trim, market, the full firmware name, NEMESIS version and what happened. Please don't post keys or private vehicle data. AI-written fixes can be wrong; test carefully, parked first.
 
-## Planned (not in 3.3.4)
+## Planned (not in 3.4.1)
 
 - Refusing to install alongside other automatic seat mods.
 - A faster start.

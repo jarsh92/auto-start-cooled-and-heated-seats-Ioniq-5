@@ -6,6 +6,8 @@ dump=0; events=0
 for a in "$@"; do case "$a" in -d) dump=1;; events) events=1;; esac; done
 if [ "$events" = 1 ]; then
   if [ "$dump" = 1 ]; then cat "$F/events.txt"; else exec /usr/bin/tail -n +1 -f "$F/events.txt"; fi
-else
+elif [ "$dump" = 1 ]; then
   cat "$F/main.txt"
+else
+  exec /usr/bin/tail -n +1 -f "$F/main.txt"
 fi

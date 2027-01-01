@@ -1,11 +1,12 @@
-AUTO SEAT 3.3.4 - autoseat.heat - written with Claude; builds on Auto Seat 2.0 (ChatGPT/Codex)
+AUTO SEAT 3.4.1 - autoseat.heat - written with Claude; builds on Auto Seat 2.0 (ChatGPT/Codex)
 and Gregory Taylor's Cold-start Heat. No independent human code review.
 
+3.4.1: temperatures follow the car's own unit, C or F.
 3.3.4: temperature steps (One level / Steps) and passenger detection (the passenger seat comes on only
 when someone is seated and buckled). Fixes for old boot clock dates and seat commands.
 Do not use seat heat under a child seat.
 
 1. Car parked, head unit fully started. Insert this stick and approve Execute.
 2. Wait about 30 seconds, then remove the stick.
-3. Auto-Seat-3.3.4-Install.log ends with RESULT: PASS, or RESULT: FAIL with the reason.
+3. Auto-Seat-3.4.1-Install.log ends with RESULT: PASS, or RESULT: FAIL with the reason.
    Fresh install or in-place update of 2.0/3.x; settings are kept.

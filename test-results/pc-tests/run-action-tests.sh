@@ -1,7 +1,7 @@
 #!/bin/bash
 # PC tests for Auto Seat 3.3.4's app helper (seat-action.sh) under real mksh with
 # the head unit's toolbox-style tools. Written with Claude.
-H=/home/claude/as334/source/package/scripts/seat-action.sh
+H=/home/claude/as340/source/package/scripts/seat-action.sh
 ST=/data/nemesis/state/coldstart.heat; RUN=/dev/seat-comfort; F=/tmp/autoseat-fake
 PASS=0; FAIL=0
 ok()  { PASS=$((PASS+1)); echo "PASS  $1"; }
@@ -27,9 +27,17 @@ reset; out=$(act save $BASE $STEPS)
 echo "== Read"
 echo 47 > "$RUN/last.temp"; out=$(act read)
 echo "$out" | grep -qx 'heat_t1=55' && echo "$out" | grep -qx 'vent_drv2=2' && echo "$out" | grep -qx 'last_temp_f=47' && echo "$out" | grep -qx CONFIG_READ && ok "read returns step settings and the last start's temperature" || bad "read" "$out"
-[ "$(echo "$out" | grep -c '=')" = 36 ] && ok "read returns 36 values" || bad "read count $(echo "$out" | grep -c '=')"
+[ "$(echo "$out" | grep -c '=')" = 37 ] && ok "read returns 37 values" || bad "read count $(echo "$out" | grep -c '=')"
 reset; out=$(act read); echo "$out" | grep -qx 'heat_mode=' && echo "$out" | grep -qx 'last_temp_f=' && ok "read on a 3.1.3 install: step values blank (app uses defaults)" || bad "read blank" "$out"
 
+echo "== Temperature unit (read from the service's saved file)"
+u() { act read | grep '^car_unit='; }
+reset; [ "$(u)" = "car_unit=" ] && ok "unit unknown: blank (app uses its setting)" || bad "unknown unit" "$(u)"
+reset; echo 1 > $ST/car_unit; [ "$(u)" = "car_unit=1" ] && ok "C car: 1" || bad "C car" "$(u)"
+echo 2 > $ST/car_unit; [ "$(u)" = "car_unit=2" ] && ok "F car: 2" || bad "F car" "$(u)"
+grep -v '^ *#' /home/claude/as340/source/package/scripts/seat-action.sh | grep -q logcat && bad "helper still searches the log" || ok "loading settings does not search the car's log"
+[ ! -s "$F/calls.log" ] && ok "reading the unit sends no command" || bad "unit read sent commands"
+reset
 echo "== Refused saves (nothing written)"
 refuse() {   # name, args...
     n=$1; shift; reset; out=$(act save "$@")

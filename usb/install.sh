@@ -1,18 +1,18 @@
 #!/system/bin/sh
-# Auto Seat 3.3.4 installer (autoseat.heat). Written with Claude.
+# Auto Seat 3.4.1 installer (autoseat.heat). Written with Claude.
 # Installs fresh, or updates an installed Auto Seat 2.0/3.0 in place. Settings
 # in /data/nemesis/state/coldstart.heat are kept on update. Uninstalling through
-# NEMESIS removes them (since 3.1.3). 3.3.4 adds passenger detection: the passenger seat turns on only
+# NEMESIS removes them (since 3.1.3). 3.4.1 shows temperatures in the car's own unit. Since 3.3.x there is passenger detection: the passenger seat turns on only
 # when someone is seated and buckled (Settings, "Passenger seat on automatic").
 export PATH=/data/nemesis/bin:/sbin:/vendor/bin:/system/sbin:/system/bin:/system/xbin
 export LD_LIBRARY_PATH=/vendor/lib:/system/lib
 NEM=/system/xbin/nemesis
-ZIP=./autoseat.heat-3.3.4.zip
+ZIP=./autoseat.heat-3.4.1.zip
 ID=autoseat.heat
 STATE=/data/nemesis/state/coldstart.heat
 fail() { echo "RESULT: FAIL - $*"; exit 1; }
 
-echo 'Auto Seat 3.3.4 installer'
+echo 'Auto Seat 3.4.1 installer'
 date '+%Y-%m-%d %H:%M:%S %z'
 PRODUCT=$(getprop ro.build.product); BUILD=$(getprop ro.build.version.incremental)
 echo "Head unit firmware: ${PRODUCT:-unknown}"
@@ -43,12 +43,12 @@ echo "NEMESIS install exit code: $rc"
 
 rows=$("$NEM" pkg-list) || fail 'cannot read the package list after install'
 line=$(echo "$rows" | grep "^$ID|")
-case "$line" in *'|3.3.4|'*) echo "Registered: $line" ;; *) fail "package list does not show Auto Seat 3.3.4: $line" ;; esac
+case "$line" in *'|3.4.1|'*) echo "Registered: $line" ;; *) fail "package list does not show Auto Seat 3.4.1: $line" ;; esac
 
 path=$(pm path com.nemesis.coldstart 2>/dev/null)
 case "$path" in package:/*) path=${path#package:} ;; *) fail 'the Auto Seat app is not installed in Android' ;; esac
 cmp "$path" /data/nemesis/apps/$ID/app/auto-seat.apk >/dev/null 2>&1 || fail 'installed app does not match the package'
-echo 'Auto Seat 3.3.4 app: installed (passenger detection; firmware 260507 / 260903)'
+echo 'Auto Seat 3.4.1 app: installed (passenger detection; firmware 260507 / 260903)'
 [ "$(cat /data/nemesis/apps/coldstart.heat/autoseat.heat.bridge 2>/dev/null)" = autoseat.heat-bridge-v1 ] || fail 'app helper link missing'
 
 sleep 10
@@ -57,7 +57,7 @@ echo "Service: $status"
 case "$status" in *'|restart|running|'*) ;; *) fail 'background service is not running in restart mode' ;; esac
 
 echo '--- settings'
-for key in enabled threshold_f wheel seat_drv seat_pass cool_enabled cool_above_f vent_drv vent_pass heat_mode vent_mode pass_mode; do
+for key in enabled threshold_f wheel seat_drv seat_pass cool_enabled cool_above_f vent_drv vent_pass heat_mode vent_mode pass_mode car_unit; do
     echo "$key=$(cat "$STATE/$key" 2>/dev/null)"
 done
 echo '--- first decision log lines'
@@ -67,5 +67,5 @@ if [ -s "$STATE/decisions.log" ]; then
 else
     echo '(none yet)'
 fi
-echo 'RESULT: PASS - Auto Seat 3.3.4 installed, app present, service running.'
+echo 'RESULT: PASS - Auto Seat 3.4.1 installed, app present, service running.'
 exit 0

@@ -1,5 +1,8 @@
 #!/system/bin/sh
-# Auto Seat 3.3.4 - autoseat.heat/apply
+# Auto Seat 3.4.1 - autoseat.heat/apply
+# 3.4.1 (Dec 2026, written with Claude): remembers which unit the car shows
+# outside temperature in (tempunit 1 = C, 2 = F) so the app can show the same.
+# Settings and temperature decisions stay in F.
 # 3.3.4 (Dec 2026, written with Claude): a passenger button choice is kept when a
 # driver button follows; nothing is sent after the car is turned off; a command
 # lock left by a stopped service is cleared; a passenger-seat change made by hand
@@ -133,7 +136,10 @@ fresh_temp() {
     elif [ "$_u" = 2 ]; then
         [ "$_v" != -1 ] && [ "$_v" -ge -50 ] && [ "$_v" -le 140 ] && { TEMP_F=$_v; TEMP_SRC="dash ${_v}F"; return 0; }
     elif [ "$_u" = x ] && [ "$_v" != -1 ]; then
-        if [ "$(cfg ui_temp_is_c 0)" = 1 ]; then
+        # No unit on the line: use the car's saved unit, else the app setting.
+        _cu=; read -r _cu < "$STATE/car_unit" 2>/dev/null
+        case "$_cu" in 1) _isc=1;; 2) _isc=0;; *) _isc=$(cfg ui_temp_is_c 0);; esac
+        if [ "$_isc" = 1 ]; then
             [ "$_v" -ge -45 ] && [ "$_v" -le 60 ] && { TEMP_F=$(( _v * 9 / 5 + 32 )); TEMP_SRC="dash ${_v}C cfg"; return 0; }
         else
             [ "$_v" -ge -50 ] && [ "$_v" -le 140 ] && { TEMP_F=$_v; TEMP_SRC="dash ${_v}F cfg"; return 0; }
@@ -328,9 +334,34 @@ decide() {
     return 0
 }
 
+# 3.4.1: the car's temperature unit (1 = C, 2 = F), followed live for as long as
+# the service runs, so it also works with automatic off, after a restart and when
+# the driver changes it mid-drive. 0, 3 and other values, and -40 placeholder
+# lines, are logged while the car starts and are ignored. Never taken from
+# "outTemperature" (always C). The app's screen uses it, and
+# fresh_temp uses it for a line with no unit; seat decisions do not wait for it.
+watch_unit() {
+    logcat -v time 'SplitScreenClimateView:D' '*:S' 2>/dev/null |&
+    echo "$!" > "$RUN/unit.pid"
+    _last=
+    while read -p -r _l; do
+        case "$_l" in *'setOutsideTempUIAdvanced::temp = '*'tempunit = '*) ;; *) continue;; esac
+        _v=${_l#*'temp = '}; _v=${_v%% *}; _v=${_v%%.*}
+        [ "$_v" = -40 ] && continue
+        _u=${_l##*'tempunit = '}; _u=${_u%%[!0-9.]*}; _u=${_u%%.*}
+        [ "$_v$_u" = -12 ] && continue      # -1 in F is "not ready", as in fresh_temp
+        case "$_u" in 1|2) [ "$_u" = "$_last" ] || { echo "$_u" > "$STATE/car_unit"; _last=$_u; };; esac
+    done
+    rm "$RUN/unit.pid" 2>/dev/null      # reader ended: don't leave a dead pid to kill later
+}
+
 DECIDE_PID=
 STREAM_PID=
+UNIT_PID=
 stop_helpers() {
+    [ -n "$UNIT_PID" ] && kill "$UNIT_PID" 2>/dev/null
+    read -r _u < "$RUN/unit.pid" 2>/dev/null && kill "$_u" 2>/dev/null
+    rm "$RUN/unit.pid" 2>/dev/null
     [ -n "$STREAM_PID" ] && kill "$STREAM_PID" 2>/dev/null
     [ -n "$DECIDE_PID" ] && kill "$DECIDE_PID" 2>/dev/null
     rm "$RUN/stream.pid" 2>/dev/null
@@ -343,6 +374,8 @@ trap stop_helpers EXIT
 # helpers) must not keep running beside this one.
 read -r _old < "$RUN/stream.pid" 2>/dev/null && kill "$_old" 2>/dev/null
 read -r _old < "$RUN/decide.pid" 2>/dev/null && kill "$_old" 2>/dev/null
+read -r _old < "$RUN/unit.pid" 2>/dev/null && kill "$_old" 2>/dev/null
+rm "$RUN/unit.pid" 2>/dev/null
 read -r _old < "$RUN/service.pid" 2>/dev/null && [ "$_old" != "$$" ] && kill "$_old" 2>/dev/null
 echo "$$" > "$RUN/service.pid"
 # 3.3.4: a service stopped in the middle of a seat command leaves the command
@@ -352,6 +385,9 @@ if [ -d "$RUN/actuation.lock" ]; then
     sleep 2
     rmdir "$RUN/actuation.lock" 2>/dev/null && log "cleared a command lock left by an earlier run"
 fi
+
+watch_unit &
+UNIT_PID=$!
 
 begin_start() {    # $1 = ignition line stamp
     echo "$1" > "$RUN/current.session"
